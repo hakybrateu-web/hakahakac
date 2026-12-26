@@ -163,5 +163,13 @@ export function mountDiag({ voice, music, speakTest }) {
 
   refreshEnv();
   log('diagnostics ready — try Chime, then Server MP3, then Device voice');
+
+  // `?diag=1&auto=1` runs the non-gesture checks (server probe, download,
+  // WebAudio decode) by itself, so the result can be captured remotely too.
+  if (new URLSearchParams(location.search).get('auto')) {
+    setTimeout(() => {
+      probeMp3().catch((err) => log(`auto probe failed: ${err.message}`));
+    }, 800);
+  }
   return { refreshEnv, log };
 }
