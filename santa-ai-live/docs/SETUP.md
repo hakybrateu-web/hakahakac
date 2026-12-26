@@ -74,6 +74,7 @@ a working default; the game starts with no `.env` at all.
 | `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
 | `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
+| `TTS_VOICE_SR` | `sr-RS-NicholasNeural` | Voice for Serbian replies. Serbian has two Edge voices: `sr-RS-NicholasNeural` (male) and `sr-RS-SophieNeural` (female) |
 | `TTS_RATE` | `-8%` | Slightly slower than normal |
 | `TTS_PITCH` | `-12Hz` | Lower pitch for a Santa timbre |
 | `TTS_TIMEOUT_MS` | `12000` | Per-line synthesis timeout |

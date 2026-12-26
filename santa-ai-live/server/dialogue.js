@@ -5,6 +5,7 @@
 import * as L from './lines.js';
 import { speakable } from './moderation.js';
 import { analyzeComment, classify, topicById, quoteSnippet } from './understanding.js';
+import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, srNumberWord } from './serbian.js';
 
 export { classify };
 
@@ -67,12 +68,12 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
    * about the same topic. No random greetings, no filler, no topic changes - that
    * is what made the old engine sound like it had not read the comment.
    */
-  function chatReply(viewer, core, { mood = 'warm', gesture = 'talk', priority = 72, ask = null, askChance = 0.3 } = {}) {
+  function chatReply(viewer, core, { mood = 'warm', gesture = 'talk', priority = 72, ask = null, askChance = 0.3, lang = 'en' } = {}) {
     let text = String(core || '').trim();
     if (ask && chance(askChance)) text = `${text} ${ask}`;
     // Sentence case: a reply that starts on "pizza?" looks like a fragment.
     text = text.charAt(0).toUpperCase() + text.slice(1);
-    return { text: speakable(text, config?.maxLineChars ?? 240), mood, gesture, priority };
+    return { text: speakable(text, config?.maxLineChars ?? 240, { lang }), lang, mood, gesture, priority };
   }
 
   const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
@@ -81,16 +82,15 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     return Number.isInteger(n) && n >= 0 && n <= 12 ? NUMBERS[n] : String(value);
   }
 
-  // Serbian comments get an answer in their own words, then English, so the
-  // reply shows the comment was read (the voice is English, so one line only).
-  const SR_GREETS = [
-    'Zdravo, {name}! Come in from the snow, the cocoa is hot.',
-    'Dobar dan, {name}! Ho ho ho, welcome to the workshop.',
-    'Srećan Božić, {name}! Merry Christmas from the North Pole.',
+  // Serbian replies live in server/serbian.js; these are the English pools.
+  const FOLLOWASK = [
+    'I would if I could, {name}, but these mittens are terrible for tapping. You follow the workshop, and I shall follow you in spirit.',
+    'Ho ho, I do not have a phone, {name}. I have a sleigh. Consider yourself followed in the old fashioned way.',
   ];
-  const SR_THANKS = ['Nema na čemu, {name}! Ho ho ho.', 'Nema na čemu, {name}. You are very welcome.'];
-  const SR_LOVE = ['I ja tebe volim, {name}! Ho ho ho.', 'Volim i ja tebe, {name}. Merry Christmas.'];
-
+  const LIKEASK = [
+    'Tap that heart, {name}! Every heart keeps the workshop warm, or at least that is what I tell the elves.',
+    'Likes are lovely, {name}. They make the lights twinkle, and the elves competitive.',
+  ];
   const SMALLTALK = [
     'Ho ho, warm as a fresh batch of gingerbread, {name}, and busy as an elf with a hammer.',
     'Very well, {name}, thank you for asking. The cocoa is hot and the reindeer are behaving. Mostly.',
@@ -113,15 +113,28 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
   // talks only when there is a comment to answer or a gift to thank.
   function forEvent(kind, viewer, payload = {}, opts = {}) {
     if (kind !== 'gift') return null;
+    const lang = viewer?.memory?.lang === 'sr' ? 'sr' : 'en';
     const ctx = { name: viewer?.sayName || viewer?.displayName || 'friend', gift: payload.giftName || 'gift', count: payload.count || 1, coins: payload.coins || 0 };
     const busy = !!opts.busy;
+    if (lang === 'sr') {
+      const streak = ctx.count > 1 && (!busy || ctx.coins >= 100);
+      const pool = streak ? GIFTS_SR.streak : ctx.coins >= 100 || ctx.count >= 20 ? GIFTS_SR.big : ctx.coins >= 10 ? GIFTS_SR.mid : GIFTS_SR.small;
+      return {
+        text: speakable(pick(pool, ctx), config?.maxLineChars, { lang }),
+        lang,
+        mood: streak || ctx.coins >= 100 ? 'excited' : 'grateful',
+        gesture: streak || ctx.coins >= 100 ? 'celebrate' : 'thank',
+        priority: streak ? 96 : ctx.coins >= 100 ? 94 : 88,
+      };
+    }
     if (ctx.count > 1 && (!busy || ctx.coins >= 100)) {
-      return { text: speakable(pick(L.GIFT_STREAK, ctx), config?.maxLineChars), mood: 'excited', gesture: 'celebrate', priority: 96 };
+      return { text: speakable(pick(L.GIFT_STREAK, ctx), config?.maxLineChars, { lang }), lang, mood: 'excited', gesture: 'celebrate', priority: 96 };
     }
     const tier = ctx.coins >= 100 || ctx.count >= 20 ? L.GIFTS_BIG : ctx.coins >= 10 ? L.GIFTS_MID : L.GIFTS_SMALL;
     const big = tier === L.GIFTS_BIG;
     return {
-      text: speakable(pick(tier, ctx), config?.maxLineChars),
+      text: speakable(pick(tier, ctx), config?.maxLineChars, { lang }),
+      lang,
       mood: big ? 'surprised' : 'grateful',
       gesture: big ? 'celebrate' : 'thank',
       priority: big ? 94 : 88,
@@ -139,94 +152,98 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     '“{quote}”. Hmm. I know the good list, the reindeer rota and every cookie in the workshop. That one is not on my list, {name}.',
   ];
 
+  const EN_SOCIAL = {
+    greet: L.GREETINGS,
+    thanks: L.THANKS,
+    love: L.LOVE,
+    compliment: L.COMPLIMENTS,
+    goodbye: L.GOODBYES,
+    joke: L.JOKES,
+    song: L.SONGS,
+    rude: L.RUDE,
+    followask: FOLLOWASK,
+    likeask: LIKEASK,
+    smalltalk: SMALLTALK,
+  };
+
   function forChat(viewer, text, meta = {}) {
     const name = viewer.sayName || viewer.displayName || 'friend';
     const ctx = { name, now: new Date(now()) };
     const a = analyzeComment(text);
+    const sr = a.lang === 'sr';
+    const lang = sr ? 'sr' : 'en';
+    const social = (key) => (sr ? SOCIAL_SR[key] : EN_SOCIAL[key] || L.RUDE);
+    const reply = (core, opts = {}) => chatReply(viewer, core, { ...opts, lang });
 
-    if (meta.safeOnly) return chatReply(viewer, pick(L.SAFE_TOPIC, ctx), { mood: 'thoughtful', gesture: 'think', priority: 64, askChance: 0 });
-    if (meta.noRepeat || a.social === 'rude') return chatReply(viewer, pick(L.RUDE, ctx), { mood: 'playful', gesture: 'talk', priority: 62, askChance: 0 });
+    if (meta.safeOnly) {
+      return reply(pick(sr ? SAFE_SR : L.SAFE_TOPIC, ctx), { mood: 'thoughtful', gesture: 'think', priority: 64, askChance: 0 });
+    }
+    if (meta.noRepeat || a.social === 'rude') {
+      return reply(pick(social('rude'), ctx), { mood: 'playful', gesture: 'talk', priority: 62, askChance: 0 });
+    }
 
-    // 1. Social cues: answer the actual thing being said, briefly.
-    if (a.social === 'greet') {
-      const pool = a.lang === 'sr' ? SR_GREETS : L.GREETINGS;
-      return chatReply(viewer, pick(pool, ctx), { mood: 'cheerful', gesture: 'wave', priority: 66, askChance: 0 });
-    }
-    if (a.social === 'smalltalk') {
-      return chatReply(viewer, pick(SMALLTALK, ctx), { mood: 'cheerful', gesture: 'talk', priority: 64, askChance: 0 });
-    }
-    if (a.social === 'thanks') {
-      const pool = a.lang === 'sr' ? SR_THANKS : L.THANKS;
-      return chatReply(viewer, pick(pool, ctx), { mood: 'grateful', gesture: 'thank', priority: 62, askChance: 0 });
-    }
-    if (a.social === 'love') {
-      const pool = a.lang === 'sr' ? SR_LOVE : L.LOVE;
-      return chatReply(viewer, pick(pool, ctx), { mood: 'warm', gesture: 'heart', priority: 64, askChance: 0 });
-    }
-    if (a.social === 'compliment') {
-      return chatReply(viewer, pick(L.COMPLIMENTS, ctx), { mood: 'cheerful', gesture: 'thank', priority: 62, askChance: 0 });
-    }
-    if (a.social === 'goodbye') {
-      return chatReply(viewer, pick(L.GOODBYES, ctx), { mood: 'warm', gesture: 'wave', priority: 60, askChance: 0 });
-    }
-    if (a.social === 'joke') {
-      return chatReply(viewer, pick(L.JOKES, ctx), { mood: 'laughing', gesture: 'laugh', priority: 76, askChance: 0 });
-    }
-    if (a.social === 'song') {
-      return chatReply(viewer, pick(L.SONGS, ctx), { mood: 'playful', gesture: 'dance', priority: 74, askChance: 0 });
-    }
-    if (a.social === 'followask') {
-      return chatReply(viewer, pick([
-        'I would if I could, {name}, but these mittens are terrible for tapping. You follow the workshop, and I shall follow you in spirit.',
-        'Ho ho, I do not have a phone, {name}. I have a sleigh. Consider yourself followed in the old fashioned way.',
-      ], ctx), { mood: 'playful', gesture: 'talk', priority: 60, askChance: 0 });
-    }
-    if (a.social === 'likeask') {
-      return chatReply(viewer, pick([
-        'Tap that heart, {name}! Every heart keeps the workshop warm, or at least that is what I tell the elves.',
-        'Likes are lovely, {name}. They make the lights twinkle, and the elves competitive.',
-      ], ctx), { mood: 'playful', gesture: 'talk', priority: 60, askChance: 0 });
+    // 1. Social cues: answer the thing that was actually said, in its language.
+    if (a.social && ['greet', 'thanks', 'love', 'compliment', 'goodbye', 'joke', 'song', 'followask', 'likeask', 'smalltalk'].includes(a.social)) {
+      const pool = social(a.social);
+      const mood =
+        a.social === 'greet' ? 'cheerful'
+          : a.social === 'thanks' || a.social === 'compliment' ? 'grateful'
+            : a.social === 'love' ? 'warm'
+              : a.social === 'goodbye' ? 'warm'
+                : a.social === 'joke' ? 'laughing'
+                  : a.social === 'song' ? 'playful' : 'cheerful';
+      const gesture =
+        a.social === 'greet' || a.social === 'goodbye' ? 'wave'
+          : a.social === 'thanks' || a.social === 'compliment' ? 'thank'
+            : a.social === 'love' ? 'heart'
+              : a.social === 'joke' ? 'laugh'
+                : a.social === 'song' ? 'dance' : 'talk';
+      return reply(pick(pool, ctx), {
+        mood,
+        gesture,
+        priority: a.social === 'joke' ? 76 : a.social === 'song' ? 74 : a.social === 'greet' ? 66 : 62,
+        askChance: 0,
+      });
     }
 
     // 1b. A viewer introducing themselves is worth an answer, by name.
     if (a.statedName) {
-      return chatReply(viewer, pick(SELF_NAME, { ...ctx, statedName: a.statedName }), { mood: 'cheerful', gesture: 'wave', priority: 66, askChance: 0 });
+      const pool = sr ? SELF_SR.name : SELF_NAME;
+      return reply(pick(pool, { ...ctx, statedName: a.statedName }), { mood: 'cheerful', gesture: 'wave', priority: 66, askChance: 0 });
     }
     if (a.statedAge) {
-      return chatReply(viewer, pick(SELF_AGE, { ...ctx, years: numberWord(a.statedAge) }), { mood: 'warm', gesture: 'talk', priority: 64, askChance: 0 });
+      const pool = sr ? SELF_SR.age : SELF_AGE;
+      const years = sr ? srNumberWord(a.statedAge) : numberWord(a.statedAge);
+      return reply(pick(pool, { ...ctx, years }), { mood: 'warm', gesture: 'talk', priority: 64, askChance: 0 });
     }
 
-    // 2. A subject Santa actually knows: answer about that subject.
+    // 2. A subject Santa knows: answer about that subject, in the right language.
     const topic = topicById(a.topics[0]);
     if (topic) {
-      // Name the viewer's own word when it is specific enough: "pizza?", "irvas?".
-      // Echo only a single concrete word in a yes/no question: "pizza?", "dog?".
-      // (Echoing a phrase like "will i get" or "what time" reads like a robot.)
+      const srTopic = serbianForTopic(topic.id);
+      const pool = sr ? srTopic.answers : topic.answers;
+      const asks = sr ? srTopic.follow : topic.askBack;
+      // Echo only a single concrete English word in a yes/no question.
       const mayEcho =
-        a.lang === 'en' &&
+        !sr &&
         a.questionType === 'yesno' &&
         topic.echo?.length &&
         /^[a-z-]{3,}$/i.test(a.match || '') &&
         chance(0.5);
-      const answer = mayEcho ? pick(topic.echo, { ...ctx, match: a.match }) : pick(topic.answers, ctx);
-      const ask = topic.askBack?.length ? pick(topic.askBack, ctx) : null;
-      return chatReply(viewer, answer, {
-        mood: 'warm',
-        gesture: 'talk',
-        priority: a.isQuestion ? 76 : 68,
-        ask,
-        askChance: 0.28,
-      });
+      const answer = mayEcho ? pick(topic.echo, { ...ctx, match: a.match }) : pick(pool, ctx);
+      const ask = asks?.length ? pick(asks, ctx) : null;
+      return reply(answer, { mood: 'warm', gesture: 'talk', priority: a.isQuestion ? 76 : 68, ask, askChance: 0.28 });
     }
 
     // 3. A question outside the workshop: say so, quoting what was asked.
     if (a.isQuestion) {
       const quote = quoteSnippet(text);
-      return chatReply(viewer, pick(UNKNOWN_QUESTION, { name, quote }), {
+      const pool = sr ? UNKNOWN_SR : UNKNOWN_QUESTION;
+      return reply(pick(pool, { name, quote }), {
         mood: 'thoughtful',
         gesture: 'think',
         priority: 70,
-        ask: pick(L.FOLLOW_UP_QUESTIONS, ctx),
+        ask: pick(sr ? FOLLOW_UP_QUESTIONS_SR : L.FOLLOW_UP_QUESTIONS, ctx),
         askChance: 0.18,
       });
     }

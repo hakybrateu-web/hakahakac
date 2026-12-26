@@ -10,6 +10,7 @@ import { checkComment, sanitizeName, safeAvatarUrl } from './moderation.js';
 import { createDialogue, classify } from './dialogue.js';
 import { speakable } from './moderation.js';
 import { logger } from './log.js';
+import { VERSION } from './config.js';
 
 const FEED_MAX = 70;
 const TOPIC_LABELS = {
@@ -203,7 +204,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       tts: tts ? tts.status() : { engine: 'browser', ready: false },
       llm: llm ? llm.status() : { enabled: false },
       simulation: config.allowSimulation,
-      version: process.env.npm_package_version || '1.0.0',
+      version: VERSION,
     };
   }
 
@@ -271,7 +272,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     let audioMeta = null;
     if (settings.voiceEnabled && settings.ttsEngine !== 'off' && tts) {
       try {
-        audioMeta = await tts.synthesize(chosen.text);
+        audioMeta = await tts.synthesize(chosen.text, { lang: chosen.lang || 'en' });
         if (audioMeta) audioUrl = audioMeta.url;
       } catch (err) {
         logger.warn('game', 'tts failed, falling back to the browser voice', { error: String(err && err.message) });
@@ -298,6 +299,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         audioUrl,
         audioAlt,
         estimatedMs: durationMs,
+        lang: chosen.lang || 'en',
         voice: settings.voiceName || null,
         rate: settings.rate,
         volume: settings.volume,
@@ -488,6 +490,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         const { intent } = classify(verdict.text);
         noteMemory(viewer, intent);
         const line = dialogue.forChat(viewer, verdict.text, verdict);
+        // Remember the language of the last comment: gift thank-yous answer in it.
+        if (line?.lang) viewer.memory.lang = line.lang;
         const askModel = llm && llm.enabled && (intent === 'unknown' || intent === 'question') && !verdict.safeOnly && !verdict.noRepeat;
         if (askModel) {
           // The curated library is the fallback, so a sleeping Ollama never mutes Santa.
@@ -497,7 +501,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
             .then((answer) => {
               if (myEpoch !== epoch || !settings.aiEnabled) return;
               if (answer) {
-                enqueue({ text: answer, mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test, source: 'local-llm' });
+                enqueue({ text: answer, lang: 'en', mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test, source: 'local-llm' });
                 emitState(true);
               } else if (line) {
                 enqueue({ ...line, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test });

@@ -96,6 +96,13 @@ test('the stage tells viewers what to do, in a line next to Santa', () => {
   assert.match(css, /\.santa-cta\s*\{[^}]*position:\s*absolute/, 'the call to action must float over the 3D stage');
   assert.match(css, /\.santa-cta-pill\s*\{[^}]*text-transform:\s*uppercase/, 'the line is set in uppercase');
   assert.match(css, /\.santa-cta\s*\{[^}]*pointer-events:\s*none/, 'the call to action must not swallow taps');
+  // It used to sit at left:50% / top:31%, right across Santa's face.
+  const ctaCss = /\.santa-cta\s*\{([^}]*)\}/.exec(css);
+  assert.ok(ctaCss, '.santa-cta must have a rule');
+  assert.match(ctaCss[1], /right:\s*10px/, 'the call to action lives in the right corner');
+  assert.match(ctaCss[1], /bottom:/, 'the call to action is anchored to the bottom corner');
+  assert.doesNotMatch(ctaCss[1], /left:\s*50%/, "the call to action must not cover Santa's face");
+  assert.doesNotMatch(ctaCss[1], /top:\s*31%/, "the call to action must not cover Santa's face");
 });
 
 test('a stage with no TikTok connection says so instead of looking broken', () => {

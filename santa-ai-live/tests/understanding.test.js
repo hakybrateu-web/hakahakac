@@ -106,7 +106,9 @@ test('smalltalk and self-introductions get a personal answer', () => {
   assert.match(d.forChat(viewer, 'how are you?', {}).text, /warm|well|cocoa|Old|gingerbread/i);
   assert.match(d.forChat(viewer, 'my name is Marko', {}).text, /Marko/);
   assert.match(d.forChat(viewer, 'i am 9 years old', {}).text, /nine/i);
-  assert.match(d.forChat(viewer, 'imam 9 godina', {}).text, /nine/i);
+  const sr = d.forChat(viewer, 'imam 9 godina', {});
+  assert.equal(sr.lang, 'sr', 'a Serbian comment is answered in Serbian');
+  assert.match(sr.text, /devet/i, 'the age is spoken in Serbian, not "nine"');
 });
 
 test('a pet question is answered about the animals, not deflected', () => {

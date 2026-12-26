@@ -38,6 +38,15 @@ export function createTts({ config } = {}) {
     return cfg.engine !== 'off' && cfg.engine !== 'browser' && !!MsEdgeTTS && Date.now() > pausedUntil;
   }
 
+  /**
+   * Voice for a language. Serbian has its own neural voice; anything else uses
+   * the configured Santa voice. Kept pure and exported for tests.
+   */
+  function voiceForLang(lang, cfgIn = cfg) {
+    if (lang === 'sr') return cfgIn.voiceSr || 'sr-RS-NicholasNeural';
+    return cfgIn.voice;
+  }
+
   function hashFor(text, voice, rate) {
     return crypto.createHash('sha1').update(`${voice}|${rate}|${text}`).digest('hex').slice(0, 20);
   }
@@ -143,7 +152,8 @@ export function createTts({ config } = {}) {
 
   /** Returns {url, estimateMs, words} or null when no server voice is available. */
   async function synthesize(text, opts = {}) {
-    const voice = opts.voice || cfg.voice;
+    const lang = opts.lang || 'en';
+    const voice = opts.voice || voiceForLang(lang);
     const rate = opts.rate || cfg.rate;
     const hash = hashFor(text, voice, rate);
     const cached = readCached(hash);
@@ -166,6 +176,17 @@ export function createTts({ config } = {}) {
         logger.info('tts', 'voice line synthesized', { chars: text.length, ms: estimateMs });
         return entry;
       } catch (err) {
+        // A missing secondary voice (e.g. Serbian) must not stop English speech:
+        // report it, return null, and let the stage use its own voice for that
+        // language (on Android that is RHVoice if it is installed).
+        if (lang !== 'en') {
+          lastError = String((err && err.message) || err).slice(0, 300);
+          logger.warn('tts', `no ${lang} server voice, the device voice will speak this line`, {
+            voice,
+            error: lastError,
+          });
+          return null;
+        }
         noteFailure(err);
         return null;
       }
@@ -179,6 +200,7 @@ export function createTts({ config } = {}) {
       ready: !!MsEdgeTTS,
       configured: cfg.engine,
       voice: cfg.voice,
+      voices: { en: cfg.voice, sr: voiceForLang('sr') },
       failures,
       pausedUntil: pausedUntil || null,
       cacheDir: cfg.cacheDir,
@@ -189,5 +211,5 @@ export function createTts({ config } = {}) {
     };
   }
 
-  return { synthesize, status, engineAvailable };
+  return { synthesize, status, engineAvailable, voiceForLang };
 }
