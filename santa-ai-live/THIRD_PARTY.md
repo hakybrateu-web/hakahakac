@@ -85,9 +85,9 @@ full texts are in `LICENSE`, `docs/licenses/`, and next to the vendored files.
 
 ## User-supplied asset
 
-- `public/assets/reference/santa-reference.jpg` — provided by the project owner as
+- `docs/reference/santa-reference.jpg` — provided by the project owner as
   the visual reference for Santa. It is stored for documentation/model comparison
-  only and is never rendered on the stage.
+  only, is never rendered on the stage, and is not served by the web server.
 
 ## License summary
 
