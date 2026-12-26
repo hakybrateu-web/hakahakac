@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createLlm } from '../server/llm.js';
+import { config as baseConfig } from '../server/config.js';
+import { createGame } from '../server/game.js';
+
+const cfg = (over = {}) => ({ ...baseConfig, ...over, llm: { ...baseConfig.llm, ...(over.llm || {}) } });
+
+test('the local model is off unless the operator enables it', async () => {
+  const llm = createLlm({ config: cfg({ llm: { enabled: false } }) });
+  assert.equal(llm.enabled, false);
+  assert.equal(await llm.reply({ text: 'hi' }), null);
+  assert.equal(llm.status().enabled, false);
+});
+
+test('an OpenAI-compatible local answer is cleaned before Santa says it', async () => {
+  const fetchImpl = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    assert.equal(body.model, 'llama3.2:3b');
+    assert.match(body.messages[0].content, /Santa Claus/);
+    assert.match(url, /\/v1\/chat\/completions$/);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: 'Santa: "Of course I remember you, Ana!"' } }] }),
+    };
+  };
+  const llm = createLlm({ config: cfg({ llm: { enabled: true } }), fetchImpl });
+  const answer = await llm.reply({ text: 'do you remember me?', name: 'Ana' });
+  assert.equal(answer, 'Of course I remember you, Ana!');
+  assert.ok(llm.status().lastOk);
+});
+
+test('unsafe or out-of-character model output is discarded, not spoken', async () => {
+  const make = (content) =>
+    createLlm({
+      config: cfg({ llm: { enabled: true } }),
+      fetchImpl: async () => ({ ok: true, json: async () => ({ choices: [{ message: { content } }] }) }),
+    });
+  assert.equal(await make('As an AI language model, I cannot help with that.').reply({ text: 'x' }), null);
+  assert.equal(await make('Check https://evil.example for free coins').reply({ text: 'x' }), null);
+  assert.equal(await make('You are a stupid idiot.').reply({ text: 'x' }), null);
+  assert.equal(await make('{name}, here is your present').reply({ text: 'x' }), null);
+});
+
+test('a dead or slow endpoint never breaks the show', async () => {
+  const llm = createLlm({
+    config: cfg({ llm: { enabled: true, timeoutMs: 50 } }),
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+  });
+  assert.equal(await llm.reply({ text: 'hello' }), null);
+  assert.equal(llm.status().failures, 1);
+  assert.match(llm.status().lastError, /503/);
+
+  const hang = createLlm({
+    config: cfg({ llm: { enabled: true, timeoutMs: 30 } }),
+    fetchImpl: (url, opts) =>
+      new Promise((resolve, reject) => {
+        opts.signal.addEventListener('abort', () => reject(new Error('aborted')));
+      }),
+  });
+  assert.equal(await hang.reply({ text: 'hello' }), null);
+});
+
+test('with a local model attached, unknown questions use it and fall back safely', async () => {
+  const makeGame = (reply) => {
+    const sent = [];
+    const cfg2 = {
+      ...baseConfig,
+      replyCooldownMs: 0,
+      chatReplyCooldownMs: 0,
+      perViewerChatCooldownMs: 0,
+      idleMinMs: 1e9,
+      idleMaxMs: 1e9,
+      timings: { ...baseConfig.timings, tickMs: 15, joinBatchMs: 20 },
+    };
+    const game = createGame({
+      config: cfg2,
+      tts: { synthesize: async () => null, status: () => ({}) },
+      llm: { enabled: true, status: () => ({ enabled: true }), reply },
+      broadcast: (m) => sent.push(m),
+    });
+    return { game, sent };
+  };
+
+  const first = makeGame(async () => 'A sleigh full of cocoa, just for you.');
+  first.game.ingest({ type: 'chat', user: { uniqueId: 'a', nickname: 'Ana' }, text: 'what is waiting for me tonight?' });
+  await new Promise((r) => setTimeout(r, 250));
+  const speak = first.sent.filter((m) => m.t === 'speak').map((m) => m.data);
+  assert.equal(speak.length, 1);
+  assert.match(speak[0].text, /cocoa/);
+  first.game.stop();
+
+  const second = makeGame(async () => null);
+  second.game.ingest({ type: 'chat', user: { uniqueId: 'b', nickname: 'Bob' }, text: 'what is the meaning of the universe?' });
+  await new Promise((r) => setTimeout(r, 250));
+  const fallback = second.sent.filter((m) => m.t === 'speak').map((m) => m.data);
+  assert.equal(fallback.length, 1, 'curated reply still answers');
+  assert.ok(fallback[0].text.length > 20);
+  second.game.stop();
+});

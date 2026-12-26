@@ -1,0 +1,187 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { mapEvent, normalizeUsername, profilePicture, createTikTokSource } from '../server/tiktok.js';
+import { config as baseConfig } from '../server/config.js';
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('profile pictures are read from every shape the unofficial API returns', () => {
+  assert.equal(profilePicture({ profilePicture: { urls: ['https://p16-sign.tiktokcdn.com/a.jpg'] } }), 'https://p16-sign.tiktokcdn.com/a.jpg');
+  assert.equal(profilePicture({ avatarThumb: { urlList: ['https://p16.tiktokcdn.com/b.jpg'] } }), 'https://p16.tiktokcdn.com/b.jpg');
+  assert.equal(profilePicture({ avatarMedium: { uri: 'https://p16.tiktokcdn.com/c.jpg' } }), 'https://p16.tiktokcdn.com/c.jpg');
+  assert.equal(profilePicture({ avatarThumb: { uri: 'not-a-url' } }), null);
+  assert.equal(profilePicture({}), null);
+});
+
+test('usernames are accepted as @name or profile URLs, and junk is rejected', () => {
+  assert.equal(normalizeUsername('@SantaClaus'), 'SantaClaus');
+  assert.equal(normalizeUsername('https://www.tiktok.com/@santa.live?lang=en'), 'santa.live');
+  assert.equal(normalizeUsername('  santa_1 '), 'santa_1');
+  assert.equal(normalizeUsername('bad name'), '');
+  assert.equal(normalizeUsername('https://example.com/x'), '');
+  assert.equal(normalizeUsername('a'.repeat(50)), '');
+});
+
+test('real connector payloads map onto the game event shape', () => {
+  const user = { uniqueId: 'ana', nickname: 'Ana 🎄', profilePicture: { urls: ['https://p16-sign.tiktokcdn.com/a.jpg'] } };
+
+  const chat = mapEvent('chat', { user, comment: 'hello santa', common: { createTime: '1765000000' } });
+  assert.equal(chat.type, 'chat');
+  assert.equal(chat.text, 'hello santa');
+  assert.equal(chat.ts, 1765000000000);
+  assert.equal(chat.user.avatarUrl, 'https://p16-sign.tiktokcdn.com/a.jpg');
+
+  const gift = mapEvent('gift', { user, giftId: 5655, repeatCount: 3, repeatEnd: false, comboId: '77', extendedGiftInfo: { name: 'Rose', diamond_count: 1 } });
+  assert.equal(gift.type, 'gift');
+  assert.equal(gift.giftName, 'Rose');
+  assert.equal(gift.count, 3);
+  assert.equal(gift.coins, 1);
+  assert.equal(gift.streakId, '77');
+  assert.equal(gift.streakEnd, false);
+
+  const giftNoMeta = mapEvent('gift', { user, giftId: 9, repeatCount: 1 });
+  assert.equal(giftNoMeta.giftName, 'Gift 9');
+
+  assert.equal(mapEvent('member', { user }).type, 'join');
+  assert.equal(mapEvent('social', { user, displayType: 'pm_main_follow_message' }).type, 'follow');
+  assert.equal(mapEvent('social', { user, displayType: 'pm_main_share_message' }).type, 'share');
+  assert.equal(mapEvent('follow', { user }).type, 'follow');
+  assert.equal(mapEvent('share', { user }).type, 'share');
+  assert.equal(mapEvent('subscribe', { user }).type, 'subscribe');
+  assert.equal(mapEvent('like', { user, likeCount: 12 }).count, 12);
+  assert.equal(mapEvent('roomUser', { viewerCount: 315 }).viewerCount, 315);
+  assert.equal(mapEvent('streamEnd', {}).type, 'stream_end');
+  assert.equal(mapEvent('controlMessage', { user }), null, 'unknown events are ignored');
+  assert.equal(mapEvent('chat', { user }), null, 'empty comments are ignored');
+});
+
+class FakeClient extends EventEmitter {
+  static instances = [];
+  constructor(username, options) {
+    super();
+    this.username = username;
+    this.options = options;
+    this.connectCalls = 0;
+    this.disconnectCalls = 0;
+    FakeClient.instances.push(this);
+  }
+  async connect() {
+    this.connectCalls++;
+    setImmediate(() => this.emit('connected', { roomId: 'room-1' }));
+    return { roomId: 'room-1' };
+  }
+  async disconnect() {
+    this.disconnectCalls++;
+    this.emit('disconnected', { reason: 'manual' });
+  }
+}
+
+function sourceWithFake(overrides = {}) {
+  FakeClient.instances = [];
+  const events = [];
+  const statuses = [];
+  const src = createTikTokSource({
+    config: { ...baseConfig, ...overrides, tiktok: { ...baseConfig.tiktok, retryMs: 15, ...(overrides.tiktok || {}) } },
+    clientFactory: async () => FakeClient,
+    onEvent: (e) => events.push(e),
+    onStatus: (s) => statuses.push(s),
+  });
+  return { src, events, statuses };
+}
+
+test('connect / connected / disconnect lifecycle reaches the game exactly once per event', async () => {
+  const { src, events, statuses } = sourceWithFake();
+  const res = await src.connect('@santaclaus');
+  assert.equal(res.ok, true);
+  await wait(20);
+  assert.equal(src.status().status, 'connected');
+  assert.equal(src.status().username, 'santaclaus');
+  assert.equal(FakeClient.instances.length, 1);
+  assert.equal(FakeClient.instances[0].options.enableExtendedGiftInfo, true);
+
+  const c = FakeClient.instances[0];
+  c.emit('chat', { user: { uniqueId: 'u1', nickname: 'Ana' }, comment: 'hi santa' });
+  c.emit('gift', { user: { uniqueId: 'u1', nickname: 'Ana' }, giftId: 1, repeatCount: 1, extendedGiftInfo: { name: 'Rose' } });
+  assert.equal(events.length, 2);
+  assert.equal(events[0].type, 'chat');
+  assert.equal(events[1].type, 'gift');
+
+  await src.disconnect();
+  assert.equal(FakeClient.instances[0].disconnectCalls, 1);
+  assert.equal(src.status().status, 'offline');
+  assert.ok(statuses.some((s) => s.status === 'connecting'));
+});
+
+test('an unexpected drop triggers a reconnect with the same username', async () => {
+  const { src } = sourceWithFake();
+  await src.connect('santaclaus');
+  await wait(20);
+  FakeClient.instances[0].emit('disconnected', { reason: 'socket closed' });
+  assert.equal(src.status().status, 'reconnecting');
+  await wait(80);
+  assert.equal(FakeClient.instances.length, 2, 'a second client was created');
+  assert.equal(FakeClient.instances[1].username, 'santaclaus');
+  await src.disconnect();
+  await wait(40);
+  assert.equal(FakeClient.instances.length, 2, 'no reconnect after an explicit disconnect');
+});
+
+test('an offline room is reported in plain language, not as a stack trace', async () => {
+  const src = createTikTokSource({
+    config: { ...baseConfig, tiktok: { ...baseConfig.tiktok, retryMs: 10 } },
+    clientFactory: async () =>
+      class {
+        on() {}
+        async connect() {
+          throw new Error('user is offline');
+        }
+        async disconnect() {}
+      },
+  });
+  const res = await src.connect('nobody');
+  assert.equal(res.ok, false);
+  assert.match(src.status().message, /not LIVE/i);
+  await src.disconnect();
+});
+
+test('invalid usernames never reach the network', async () => {
+  let built = 0;
+  const src = createTikTokSource({
+    config: baseConfig,
+    clientFactory: async () => {
+      built++;
+      throw new Error('should not be called');
+    },
+  });
+  const res = await src.connect('not a username');
+  assert.equal(res.ok, false);
+  assert.equal(res.error, 'invalid_username');
+  assert.equal(built, 0);
+});
+
+test('connector v2.6 options are shaped the way the library expects', async () => {
+  FakeClient.instances = [];
+  const src = createTikTokSource({
+    config: {
+      ...baseConfig,
+      tiktok: {
+        ...baseConfig.tiktok,
+        retryMs: 10,
+        signApiKey: 'test-sign-key',
+        sessionId: 'session-abc',
+        ttTargetIdc: 'useast1a',
+      },
+    },
+    clientFactory: async () => FakeClient,
+  });
+  await src.connect('santaclaus');
+  await wait(20);
+  const opts = FakeClient.instances[0].options;
+  assert.equal(opts.apiKey, 'test-sign-key');
+  assert.deepEqual(opts.session, {
+    cookie: { type: 'cookie', value: { sessionId: 'session-abc', ttTargetIdc: 'useast1a' } },
+  });
+  assert.equal(opts.enableExtendedGiftInfo, true);
+  await src.disconnect();
+});

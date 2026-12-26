@@ -1,0 +1,339 @@
+// Stage entry point: builds the 3D workshop, connects to the show server and
+// plays Santa's voice with lip-sync.
+import './styles.css';
+import '@fontsource/cinzel/700.css';
+import '@fontsource/nunito/400.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import { createStage } from './scene.js';
+import { createUi } from './ui.js';
+import { createSocket } from './net.js';
+import { VoicePlayer } from './voice.js';
+
+const STORAGE = 'santa-ai-live:settings:v1';
+
+function loadLocal() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE) || '{}');
+  } catch {
+    return {};
+  }
+}
+function saveLocal(patch) {
+  try {
+    localStorage.setItem(STORAGE, JSON.stringify({ ...loadLocal(), ...patch }));
+  } catch {
+    /* private mode */
+  }
+}
+
+const local = loadLocal();
+const settings = {
+  volume: local.volume ?? 0.9,
+  rate: local.rate ?? 1,
+  voiceEnabled: true,
+  ttsEngine: 'auto',
+  lipSync: local.lipSync ?? true,
+  quality: local.quality ?? 'auto',
+  subtitles: local.subtitles !== false,
+  voiceName: local.voiceName || '',
+};
+const server = { state: null, settings: null };
+const ui = createUi({
+  onMute: (muted) => {
+    settings.volume = muted ? 0 : local.volume ?? 0.9;
+  },
+});
+
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const cores = navigator.hardwareConcurrency || 4;
+const memory = navigator.deviceMemory || 4;
+function pickQuality() {
+  if (settings.quality !== 'auto') return settings.quality;
+  if (cores <= 4 || memory <= 2) return 'low';
+  if (cores <= 6) return isMobile ? 'medium' : 'high';
+  return isMobile ? 'medium' : 'high';
+}
+
+let quality = pickQuality();
+let stage = null;
+let animator = null;
+let started = false;
+const gestureQueue = [];
+let mood = 'warm';
+let moodUntil = 0;
+const acked = new Set();
+const ackTimers = new Map();
+
+// ---------------------------------------------------------------- 3D stage
+try {
+  stage = createStage(document.getElementById('stage'), {
+    quality,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
+  animator = stage.animator;
+} catch (err) {
+  console.error(err);
+  ui.showFatal('WebGL could not start on this browser. Try Chrome on Android, and close other heavy tabs.');
+}
+
+document.getElementById('stage')?.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  ui.showFatal('The graphics context was lost. Reload the page to bring Santa back.');
+});
+
+// ---------------------------------------------------------------- voice
+const voice = new VoicePlayer({
+  getSettings: () => ({ ...settings, volume: settings.volume * (ui.muted ? 0 : 1) }),
+  onCaption: (text) => {
+    if (settings.subtitles === false) return;
+    const msg = voice.currentMsg;
+    const duration = Math.max(2600, (msg?.estimatedMs || 4000) + 600);
+    ui.showCaption(text, { durationMs: duration });
+  },
+  onEnd: (msg, engine) => {
+    if (!msg) return;
+    const key = 'ack:' + msg.id;
+    if (acked.has(key)) return;
+    acked.add(key);
+    socket?.send({ t: engine === 'cancelled' ? 'speech-failed' : 'speech-end', id: msg.id });
+    clearTimeout(ackTimers.get(key));
+    ackTimers.delete(key);
+    setTimeout(() => acked.delete(key), 8000);
+    if (engine) ui.setTicker(`Santa spoke with the ${engine === 'audio' || engine === 'server-voice' ? 'workshop voice' : engine === 'browser' ? 'device voice' : 'captions'}.`);
+  },
+});
+
+voice.enableNeural().catch(() => {}); // warm the 1 MB model while the splash is up
+
+// ---------------------------------------------------------------- socket
+const socket = createSocket({
+  onOpen: () => {
+    socket.send({ t: 'hello', role: 'stage' });
+    ui.setStatus('connecting', 'Syncing with the workshop…');
+  },
+  onMessage: (msg) => handleMessage(msg),
+  onStatus: (state) => {
+    if (state === 'retrying') ui.setStatus('connecting', 'Reconnecting to the workshop…');
+  },
+});
+socket.connect();
+
+function handleMessage(msg) {
+  switch (msg.t) {
+    case 'hello':
+      if (msg.data?.state) applyState(msg.data.state);
+      break;
+    case 'state':
+      applyState(msg.data);
+      break;
+    case 'speak':
+      onSpeak(msg.data);
+      break;
+    case 'speech-cancel':
+      for (const t of ackTimers.values()) clearTimeout(t);
+      ackTimers.clear();
+      voice.cancelAll({ notifyServer: false });
+      ui.hideCaption();
+      break;
+    case 'gift-burst':
+      ui.addGift(msg.data);
+      break;
+    case 'animation':
+      if (msg.data?.gesture) gestureQueue.push(msg.data.gesture);
+      if (msg.data?.mood) setMood(msg.data.mood, 7000);
+      break;
+    case 'connector': {
+      const s = msg.data || {};
+      if (s.connector === 'connected') ui.toast(`Connected to @${s.username}`, 3200);
+      else if (s.connector === 'error') ui.toast(s.message || 'TikTok connection problem', 5000);
+      else if (s.connector === 'connecting') ui.toast(s.message || 'Connecting to TikTok…', 3000);
+      break;
+    }
+    case 'settings':
+      if (msg.data) applySettings(msg.data);
+      break;
+    case 'memory-cleared':
+      ui.toast('Santa forgot the session. Fresh start.', 3000);
+      break;
+    case 'error':
+      ui.toast(msg.data?.message || 'Server error', 3200);
+      break;
+    default:
+      break;
+  }
+}
+
+function applyState(state) {
+  if (!state) return;
+  server.state = state;
+  ui.applyState(state);
+  if (state.settings) applySettings(state.settings);
+}
+
+function applySettings(next) {
+  server.settings = next;
+  settings.volume = next.volume ?? settings.volume;
+  settings.rate = next.rate ?? settings.rate;
+  settings.voiceEnabled = next.voiceEnabled !== false;
+  settings.ttsEngine = next.ttsEngine || settings.ttsEngine;
+  settings.lipSync = next.lipSync !== false;
+  settings.subtitles = next.subtitles !== false;
+  if (next.voiceName && next.voiceName !== settings.voiceName) {
+    settings.voiceName = next.voiceName;
+    voice.setVoice(settings.voiceName);
+  }
+  if (!settings.subtitles) ui.hideCaption();
+  saveLocal({ volume: settings.volume, rate: settings.rate, voiceName: settings.voiceName });
+}
+
+function setMood(next, ms) {
+  mood = next || 'warm';
+  moodUntil = performance.now() + (ms || 6000);
+}
+
+function onSpeak(msg) {
+  if (!msg || !msg.text) return;
+  if (msg.gesture) gestureQueue.push(msg.gesture);
+  setMood(msg.mood, Math.max(5000, (msg.estimatedMs || 5000) + 1500));
+  if (msg.voice) voice.setVoice(msg.voice);
+  const effective = {
+    ...msg,
+    audioUrl: settings.ttsEngine === 'browser' ? null : msg.audioUrl,
+  };
+  // Before the tap, Android/iOS block audio: speak with captions so the queue keeps moving.
+  if (!started || msg.voiceEnabled === false) voice.speakCaptionsOnly(effective);
+  else voice.speak(effective);
+  // Safety: never let one line hold the server queue forever.
+  const timeout = Math.max(4000, (msg.estimatedMs || 5000) + 6000);
+  const key = 'ack:' + msg.id;
+  clearTimeout(ackTimers.get(key));
+  ackTimers.set(
+    key,
+    setTimeout(() => {
+      if (!acked.has(key)) {
+        acked.add(key);
+        socket.send({ t: 'speech-end', id: msg.id });
+      }
+    }, timeout),
+  );
+}
+
+// ---------------------------------------------------------------- render loop
+let last = performance.now();
+let elapsed = 0;
+let frames = 0;
+let fpsWindow = 0;
+let fps = 60;
+let downgrades = 0;
+
+function frame(now) {
+  const dt = Math.min(0.06, (now - last) / 1000);
+  last = now;
+  elapsed += dt;
+  const mouth = voice.update(dt);
+  const speaking = voice.speaking;
+  const gesture = gestureQueue.shift() || null;
+  if (moodUntil && now > moodUntil) mood = 'warm';
+  try {
+    stage?.render(dt, elapsed, {
+      mouth,
+      energy: voice.energy || 0,
+      speaking,
+      mood: speaking ? mood : 'warm',
+      gesture,
+      gaze: true,
+    });
+  } catch (err) {
+    console.error(err);
+  }
+
+  frames++;
+  fpsWindow += dt;
+  if (fpsWindow >= 2) {
+    fps = frames / fpsWindow;
+    frames = 0;
+    fpsWindow = 0;
+    if (fps < 34 && downgrades < 2 && quality !== 'low') {
+      downgrades++;
+      quality = quality === 'high' ? 'medium' : 'low';
+      stage?.setQuality(quality);
+      ui.setTicker(`Graphics set to ${quality} to keep the stream smooth.`);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------------------------------------------------------------- start gate
+function start() {
+  if (started) return;
+  started = true;
+  voice
+    .unlock()
+    .then(() => {
+      const status = voice.status();
+      if (!status.voices) {
+        setTimeout(() => voice.loadVoices(), 400);
+      }
+    })
+    .catch(() => {});
+  ui.hideStart();
+  if (settings.lipSync) voice.enableNeural();
+  socket.send({ t: 'hello', role: 'stage' });
+  if (server.state?.status?.connector === 'connected') ui.toast('Connected. Santa is listening.', 2600);
+}
+
+document.getElementById('startBtn')?.addEventListener('click', start);
+document.getElementById('startOverlay')?.addEventListener('click', (e) => {
+  if (e.target.id === 'startOverlay' || e.target.closest('#startBtn')) start();
+});
+
+// Auto-start when the operator opens the stage on a desktop (capture for OBS).
+if (!isMobile) setTimeout(() => start(), 1400);
+
+// Diagnostics on the splash card (useful when someone says "it does not work").
+function diagnostics() {
+  const gl = stage?.renderer?.getContext?.();
+  const info = gl?.getExtension?.('WEBGL_debug_renderer_info');
+  const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'WebGL';
+  ui.diag(`${quality} graphics · ${String(gpu).slice(0, 46)} · ${voice.status().voices} voices`);
+  saveLocal({ quality: settings.quality });
+}
+setTimeout(diagnostics, 900);
+setTimeout(() => {
+  voice.loadVoices();
+  diagnostics();
+}, 2500);
+
+// Keep the operator's volume/rate changes local until the server overrides them.
+window.addEventListener('storage', () => {
+  const next = loadLocal();
+  if (next.voiceName) {
+    settings.voiceName = next.voiceName;
+    voice.setVoice(next.voiceName);
+  }
+});
+
+// Expose a tiny debug surface for the test suite (read-only).
+window.__SANTA__ = {
+  get state() {
+    return server.state;
+  },
+  get fps() {
+    return fps;
+  },
+  get quality() {
+    return quality;
+  },
+  get voice() {
+    return voice.status();
+  },
+  get speaking() {
+    return voice.speaking;
+  },
+  gestures: () => Object.keys(animator?.gestures || {}),
+  sceneStats: () => ({ triangles: stage?.stats.triangles, calls: stage?.stats.calls(), textures: stage?.stats.textures() }),
+  onSpeak: (text) => voice.speak({ id: -1, text, audioUrl: null, estimatedMs: 3000 }),
+  hasWebGL: !!stage,
+};

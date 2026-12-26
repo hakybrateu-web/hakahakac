@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+docs/preview
+tests
+*.zip
+.env
+.env.*
+.git

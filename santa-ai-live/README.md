@@ -1,0 +1,197 @@
+# SANTA AI LIVE
+
+A complete, self-hosted **3D TikTok LIVE game**: Santa Claus sits in his Christmas
+workshop, and real viewers drive the show. Joins, comments, hearts, gifts, follows
+and shares from a real TikTok LIVE arrive through `tiktok-live-connector`, a
+server-side director decides what Santa says, a free voice speaks the line, and a
+real-time 3D face moves its mouth to the actual audio.
+
+Santa is built procedurally in Three.js from the attached photo reference (face,
+beard, glasses, red suit, proportions) — **not** a picture on a plane, not an
+imported cartoon, and not a renamed copy of another game.
+
+![The workshop stage](docs/renders/stage-portrait.png)
+
+| Reference photo | Modelled Santa (CPU preview) |
+| --- | --- |
+| ![reference](docs/reference/santa-reference.jpg) | ![face](docs/renders/santa-face-wide.png) |
+
+> The images above are rendered by `scripts/preview.mjs`, a CPU rasteriser used
+> because this build sandbox cannot run a browser/WebGL. It ignores textures,
+> shadows, firelight and tone mapping, so the real stage is warmer and richer.
+> See [docs/TESTING.md](docs/TESTING.md) for exactly what was and was not run.
+
+---
+
+## Quick start
+
+Requirements: **Node.js 20.11+** (tested on Node 22), npm, and a machine that stays
+online while you stream. A phone is not used for computation — the phone is only a
+browser.
+
+```bash
+cd santa-ai-live
+npm ci                 # exact dependency tree from package-lock.json
+npm run build          # builds dist/ (stage + admin panel)
+npm start              # http://0.0.0.0:3000
+```
+
+1. Open `http://<server-ip>:3000/` — on Android Chrome (Honor 8X class), portrait.
+2. Open `http://<server-ip>:3000/admin` — the operator panel.
+3. The admin token is printed on start and stored in `data/admin-token.txt`.
+   Paste it into the panel and press **Unlock**.
+4. Type your TikTok username, press **Connect**, and go LIVE on TikTok from the
+   account you entered (the connector reads the LIVE, it does not publish one).
+5. On the stage, tap **Enter the workshop** once so Android allows audio.
+
+For a real stream, keep `ALLOW_SIMULATION=0` (default). The admin panel's
+“test event” buttons only appear when simulation is explicitly enabled, and every
+simulated event is labelled **TEST** on screen and in the panel.
+
+Full instructions: **[docs/SETUP.md](docs/SETUP.md)** ·
+deployment: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** ·
+tests: **[docs/TESTING.md](docs/TESTING.md)**.
+
+---
+
+## What the show does
+
+**Live TikTok source** (`server/tiktok.js`)
+- Username connect / disconnect / status / automatic reconnect with backoff.
+- Handles joins, comments, gifts (including gift streaks), likes, follows, shares,
+  subscribes, viewer count and stream end.
+- Real usernames, nicknames and profile pictures; avatars are downloaded, cached on
+  disk and proxied, with a generated initial-avatar fallback when TikTok's signed
+  URL expires or blocks hotlinking.
+- All payload mapping lives in `mapEvent()` and is unit-tested against the shapes
+  the connector actually returns.
+
+**Director** (`server/game.js`)
+- Server-authoritative queue: priority + pacing, so the browser can be slow without
+  changing who is thanked.
+- Chat: one global reply every 6.5 s and one reply per viewer every 22 s; joins are
+  batched into one greeting; gift streaks are merged; like bursts are aggregated.
+- Idle lines every 18–42 s when the room is quiet.
+- Emergency stop, clear memory, AI on/off, voice on/off, volume, speed and voice
+  selection, all live from the admin panel.
+- Session memory per viewer (returning viewer, last topic, counts) with a visible,
+  clearable store.
+
+**Brain** (`server/dialogue.js`, `server/lines.js`, `server/llm.js`)
+- Free, local, rule/intent-based conversation with hundreds of hand-written lines:
+  greetings, jokes, songs, wishes, reindeer, workshop, age, the Nice List, food,
+  weather, thanks, goodbyes and honest deflections for questions Santa cannot know.
+- No repetition within a session; no paid API, no API key, no trial.
+- Optional **local** model (Ollama / LM Studio / llama.cpp, OpenAI-compatible) for
+  unknown questions, off by default, with a second safety pass before speech.
+
+**Voice** (`server/tts.js`, `src/voice.js`, `src/lipsync/*`)
+- Server voice: Microsoft Edge read-aloud through `msedge-tts` — free, no account,
+  deep male `en-GB-RyanNeural`, MP3 cache, timeout, circuit breaker and honest
+  status. When it is unreachable the show keeps talking with Android's own voice.
+- Real lip-sync: the MP3 is decoded with WebAudio and read by the vendored MIT
+  viseme network (22 visemes, 1 MB, 13× faster than realtime on this CPU), blended
+  with a spectral amplitude fallback for weak phones. For `speechSynthesis`, a
+  phoneme timeline corrected by the engine's word-boundary events drives the mouth.
+- Mouth, jaw, tongue, brows, blink, head gaze, breathing, gestures and mood are
+  animated from the same signal; nothing is a pre-baked open-mouth texture.
+
+**3D stage** (`src/scene.js`, `src/santa/*`)
+- Santa: coat, fur, beard with scalloped curls, glasses, eyes with lids, jaw,
+  mouth cavity, teeth, tongue, hat and pom-pom, buckle, boots — all procedural.
+- Workshop: chair, fireplace with flames/glow, decorated tree with lights and star,
+  shelves, presents, candy canes, wreath, garland, a snowing window, warm key light
+  plus rim light, fire flicker, drifting camera.
+- Mobile budget: one shadow-casting light, instanced decorations, procedural
+  textures (no image downloads), pixel-ratio cap, automatic quality downgrade if
+  FPS drops, `prefers-reduced-motion` support.
+
+**Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
+- Full-screen 9:16, safe-area aware, no black bars.
+- Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
+  join cards, gift bursts, Santa captions, live chat with TEST badges, ticker, mute.
+- Tap-to-start gate satisfies Android's audio autoplay rules.
+
+**Admin panel** (`admin.html`, `src/admin.js`)
+- Token login (per-message and per-socket auth), connection pill and message.
+- Username field, Connect, Disconnect, reconnect status, Resync.
+- AI on/off, voice on/off, lip-sync on/off, volume, speed, TTS engine, device voice.
+- Test dialogue with a name, test comment, test events (only with simulation on).
+- Animation buttons: wave, laugh, thank, celebrate, surprise, think, listen, dance,
+  heart.
+- Emergency stop, clear session memory, event log (live over WebSocket), metrics.
+- Voice/brain status written in plain language, including when the server voice is
+  paused after failures.
+
+**Backend / frontend split**
+- Browser renders and speaks; it never talks to TikTok and never needs a key.
+- The Node server owns the connector, the director, the voice cache and the admin
+  API. WebSocket protocol is documented in `docs/SETUP.md`.
+- No dependency on Arena's preview environment; no CDN, no remote fonts, no runtime
+  downloads. All assets are local (fonts bundled at build time).
+
+---
+
+## Project layout
+
+```
+santa-ai-live/
+├── server/            Node backend (no browser APIs)
+│   ├── index.js       HTTP + WebSocket, static dist, avatar/TTS routes, admin auth
+│   ├── game.js        show director: queue, pacing, memory, settings
+│   ├── dialogue.js    intent classification + conversation composition
+│   ├── lines.js       the hand-written line library
+│   ├── moderation.js  comment safety, name cleaning, speech text clean-up
+│   ├── tiktok.js      connector lifecycle + payload mapping
+│   ├── tts.js         free Edge voice, cache, circuit breaker
+│   ├── llm.js         optional local OpenAI-compatible model (off by default)
+│   ├── config.js      env configuration
+│   └── log.js         ring-buffer logger used by the admin panel
+├── src/               Browser stage
+│   ├── main.js        boot, socket, voice, render loop, settings
+│   ├── scene.js       workshop, camera, lights, environment animation
+│   ├── santa/         procedural Santa geometry, rig, animation
+│   ├── lipsync/       viseme timeline + audio-driven mouth
+│   ├── vendor/viseme/ compiled MIT lip-sync model (TypeScript sources in vendor-src)
+│   ├── voice.js       audio chain and fallbacks
+│   ├── ui.js          stage HUD
+│   ├── net.js         WebSocket + REST client
+│   └── admin.js       operator panel
+├── public/assets/     viseme model + license, reference photo
+├── scripts/           dev runner, CPU preview renderer
+├── tests/             node:test suites (65 tests)
+├── docs/              setup, deployment, testing, licenses, reuse inventory
+├── dist/              built stage (regenerate with npm run build)
+├── admin.html, index.html, vite.config.js
+├── package.json, package-lock.json
+├── .env.example
+└── THIRD_PARTY.md
+```
+
+## Honest limitations
+
+- **TikTok-Live-Connector is unofficial and AGPL-3.0.** TikTok can change its
+  internals at any time; a connector update may be required. Because the server
+  imports it, the combined distribution is AGPL-3.0 (see `LICENSE` and
+  `THIRD_PARTY.md`). No real LIVE connection was possible in the build sandbox, so
+  live-TikTok behaviour is documented but not claimed as tested here — all
+  connector logic is covered by simulated-payload tests.
+- **Edge TTS is an unofficial free endpoint.** In the build sandbox its host was
+  unreachable, and the game correctly fell back (one logged failure). On a normal
+  server it usually works; if it does not, the device voice takes over. No paid
+  voice service is used anywhere.
+- The optional local LLM is never shipped and never required; with it off the
+  game is fully functional.
+- Browsers without WebGL 2 show a clear error card instead of a broken stage.
+
+## Credits
+
+Santa is modelled from the user's reference photo. Lip-sync model and viseme
+pipeline: [talking-avatar](https://github.com/interviewflowai/talking-avatar) (MIT).
+Connector: [TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector)
+(AGPL-3.0). Patterns and free-voice approach informed by
+[teddytravolta](https://github.com/klucilla/teddytravolta) (MIT) and
+[SlimeTiktok](https://github.com/oguzhankayan/SlimeTiktok) (MIT). Full inventory:
+[docs/REUSE-INVENTORY.md](docs/REUSE-INVENTORY.md).
+
+License: **AGPL-3.0** (see [LICENSE](LICENSE) and [THIRD_PARTY.md](THIRD_PARTY.md)).

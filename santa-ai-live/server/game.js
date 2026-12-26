@@ -1,0 +1,674 @@
+// The show director. It owns the session state, decides what Santa says and when,
+// and keeps the voice queue from ever talking over itself.
+//
+// Server-authoritative on purpose (the pattern used by SlimeTiktok, MIT): the
+// browser only renders what this module decides, so a slow phone never changes
+// who gets thanked or what Santa remembers.
+import crypto from 'node:crypto';
+import { checkComment, sanitizeName, safeAvatarUrl } from './moderation.js';
+import { createDialogue, classify } from './dialogue.js';
+import { speakable } from './moderation.js';
+import { logger } from './log.js';
+
+const FEED_MAX = 70;
+const TOPIC_LABELS = {
+  reindeer: 'my reindeer', joke: 'a joke', wish: 'your Christmas wish', food: 'the cookies',
+  weather: 'the snow', workshop: 'the North Pole', age: 'my age', mrs_claus: 'Mrs Claus',
+  elves: 'the elves', song: 'a Christmas song', naughty: 'the nice list', santa_real: 'whether I am real',
+};
+
+/** Turn an already-mapped connector/admin event into the single shape the game uses. */
+export function normalizeEvent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const type = String(raw.type || raw.kind || '').toLowerCase();
+  const allowed = ['chat', 'gift', 'follow', 'share', 'like', 'join', 'subscribe', 'viewer_count', 'stream_end', 'like_batch'];
+  if (!allowed.includes(type)) return null;
+  const u = raw.user || {};
+  const uniqueId = String(u.uniqueId || u.userId || raw.uniqueId || '').trim();
+  if (type !== 'viewer_count' && type !== 'stream_end' && !uniqueId) return null;
+  const event = {
+    type,
+    ts: Number(raw.ts) || Date.now(),
+    test: !!raw.test,
+    user: {
+      uniqueId,
+      nickname: String(u.nickname || u.nickName || u.uniqueId || uniqueId).slice(0, 60),
+      avatarUrl: safeAvatarUrl(u.avatarUrl || u.profilePictureUrl || null),
+      isModerator: !!u.isModerator,
+      isSubscriber: !!u.isSubscriber,
+    },
+  };
+  if (type === 'chat') {
+    event.text = String(raw.text || raw.comment || '').slice(0, 400);
+    if (!event.text.trim()) return null;
+  }
+  if (type === 'gift') {
+    event.giftName = String(raw.giftName || raw.giftId || 'gift').slice(0, 40);
+    event.giftId = raw.giftId ? String(raw.giftId) : null;
+    event.count = Math.max(1, Math.min(100000, Number(raw.count || raw.repeatCount) || 1));
+    event.coins = Math.max(0, Math.min(1000000, Number(raw.coins || raw.diamondCount) || 0));
+    event.streakId = raw.streakId ? String(raw.streakId) : null;
+    event.streakEnd = raw.streakEnd !== undefined ? !!raw.streakEnd : true;
+  }
+  if (type === 'like' || type === 'like_batch') {
+    event.count = Math.max(1, Math.min(100000, Number(raw.count || raw.likeCount) || 1));
+    if (raw.totalLikeCount !== undefined && raw.totalLikeCount !== null) {
+      const total = Number(raw.totalLikeCount);
+      if (Number.isFinite(total) && total >= 0) event.totalLikeCount = Math.min(1000000000, Math.round(total));
+    }
+  }
+  if (type === 'viewer_count') event.viewerCount = Math.max(0, Number(raw.viewerCount) || 0);
+  return event;
+}
+
+export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
+  const dialogue = createDialogue({ config });
+  const viewers = new Map();
+  const feed = [];
+  const queue = [];
+  const spokenHistory = [];
+  const settings = {
+    aiEnabled: true,
+    voiceEnabled: true,
+    volume: 0.9,
+    rate: 1,
+    voiceName: '',
+    ttsEngine: config.tts.engine, // auto | edge | browser | off
+    lipSync: true,
+    subtitles: true,
+  };
+  const status = {
+    connector: 'offline', // offline | connecting | connected | error
+    username: '',
+    message: '',
+    since: null,
+    roomId: null,
+  };
+  const stats = { likes: 0, gifts: 0, coins: 0, comments: 0, follows: 0, shares: 0, joins: 0, spoken: 0, viewersSeen: 0 };
+  let speaking = null; // { id, text, viewerId, until }
+  let lastSpeechEnd = 0;
+  let lastChatReply = 0;
+  let lastLikeThanks = 0;
+  let lastGiftAt = 0;
+  let lastStateAt = 0;
+  let idleAt = Date.now() + randIdle();
+  let seq = 0;
+  let epoch = 0; // bumped by every stop/flush so an in-flight TTS cannot start afterwards
+  const timers = new Set();
+  const pendingGift = new Map(); // streakId -> {event, timer}
+  const pendingLikes = new Map(); // uniqueId -> {count, timer, viewer}
+  const joinBuffer = { names: [], viewers: [], timer: null, test: false };
+  const cooldowns = new Map(); // uniqueId -> last chat reply ts
+
+  function randIdle() {
+    return config.idleMinMs + Math.random() * Math.max(300, config.idleMaxMs - config.idleMinMs);
+  }
+
+  function later(fn, ms) {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      try {
+        fn();
+      } catch (err) {
+        logger.error('game', 'timer failed', { error: String(err) });
+      }
+    }, ms);
+    timers.add(t);
+    return t;
+  }
+
+  function clearTimer(t) {
+    if (!t) return;
+    clearTimeout(t);
+    timers.delete(t);
+  }
+
+  // ------------------------------------------------------------------ viewers
+  function viewerFor(user, { test = false } = {}) {
+    const id = user.uniqueId;
+    let v = viewers.get(id);
+    const now = Date.now();
+    if (!v) {
+      v = {
+        uniqueId: id,
+        nickname: user.nickname || id,
+        displayName: sanitizeName(user.nickname || id),
+        sayName: null,
+        avatarUrl: user.avatarUrl || null,
+        avatarKey: safeAvatarUrl(user.avatarUrl) ? crypto.createHash('sha1').update(id).digest('hex').slice(0, 16) : null,
+        firstSeen: now,
+        lastSeen: now,
+        returning: false,
+        likes: 0,
+        gifts: 0,
+        coins: 0,
+        comments: 0,
+        greeted: false,
+        test,
+        memory: { lastIntent: null, lastTopic: null, chatCount: 0, facts: [] },
+      };
+      viewers.set(id, v);
+      stats.viewersSeen++;
+    } else {
+      if (user.nickname && user.nickname !== v.nickname) v.nickname = user.nickname;
+      if (user.avatarUrl) v.avatarUrl = user.avatarUrl;
+      if (now - v.lastSeen > 120000) v.returning = true;
+    }
+    v.lastSeen = now;
+    v.displayName = sanitizeName(user.nickname || v.nickname || id);
+    // Usernames with digits are read badly; a readable nickname is preferred.
+    v.sayName = /[a-z]{3,}/i.test(v.displayName) ? v.displayName.replace(/\d+/g, '').trim() || v.displayName : '';
+    v.test = v.test || test;
+    return v;
+  }
+
+  function avatarFor(v) {
+    if (!v?.avatarKey) return null;
+    const name = encodeURIComponent(v.displayName || v.nickname || '');
+    return `/avatar/${encodeURIComponent(v.uniqueId)}?k=${v.avatarKey}&n=${name}`;
+  }
+
+  function topViewers(limit = 24) {
+    return [...viewers.values()]
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, limit)
+      .map((v) => ({
+        uniqueId: v.uniqueId,
+        nickname: v.nickname,
+        displayName: v.displayName,
+        avatar: avatarFor(v),
+        likes: v.likes,
+        gifts: v.gifts,
+        coins: v.coins,
+        returning: v.returning,
+        lastSeen: v.lastSeen,
+      }));
+  }
+
+  function pushFeed(entry) {
+    const item = { id: ++seq, ts: Date.now(), ...entry };
+    feed.push(item);
+    if (feed.length > FEED_MAX) feed.shift();
+    return item;
+  }
+
+  function state() {
+    return {
+      now: Date.now(),
+      status: { ...status },
+      settings: { ...settings },
+      stats: { ...stats, viewersNow: Number.isFinite(status.viewers) ? status.viewers : viewers.size },
+      viewers: topViewers(),
+      feed: feed.slice(-45),
+      speaking: speaking ? { id: speaking.id, text: speaking.text } : null,
+      queue: queue.length,
+      test: [...viewers.values()].some((v) => v.test),
+      tts: tts ? tts.status() : { engine: 'browser', ready: false },
+      llm: llm ? llm.status() : { enabled: false },
+      simulation: config.allowSimulation,
+      version: process.env.npm_package_version || '1.0.0',
+    };
+  }
+
+  function emitState(force = false) {
+    const now = Date.now();
+    if (!force && now - lastStateAt < 240) return;
+    lastStateAt = now;
+    broadcast({ t: 'state', data: state() });
+  }
+
+  // ------------------------------------------------------------------- queue
+  function enqueue(item, { force = false } = {}) {
+    if (!settings.aiEnabled && !force) return false;
+    if (!item || !item.text) return false;
+    if (queue.length >= config.maxQueue) {
+      // Keep the show responsive: low priority lines become captions only.
+      const lowest = queue.reduce((a, b, i) => (b.priority < queue[a].priority ? i : a), 0);
+      if (queue[lowest].priority >= item.priority) {
+        pushFeed({ kind: 'santa-caption', text: item.text, viewer: item.viewerLabel || null, test: item.test });
+        emitState(true);
+        return false;
+      }
+      const [dropped] = queue.splice(lowest, 1);
+      pushFeed({ kind: 'santa-caption', text: dropped.text, viewer: dropped.viewerLabel || null, test: dropped.test });
+    }
+    const id = ++seq;
+    queue.push({ id, createdAt: Date.now(), ...item });
+    queue.sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt);
+    return true;
+  }
+
+  function estimateMs(text) {
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return Math.round(650 + words * 380 * (1 / Math.max(0.5, settings.rate)));
+  }
+
+  async function speakNext() {
+    if (speaking || !queue.length) return;
+    const now = Date.now();
+    if (now - lastSpeechEnd < config.replyCooldownMs) return;
+
+    // Pick the best item that is still allowed by its cooldown.
+    let chosen = null;
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      if (!settings.aiEnabled && item.kind !== 'test') continue;
+      if (item.kind === 'chat') {
+        if (now - lastChatReply < config.chatReplyCooldownMs) continue;
+        const cooldown = cooldowns.get(item.viewer?.uniqueId) || 0;
+        if (now - cooldown < config.perViewerChatCooldownMs) continue;
+      }
+      chosen = item;
+      queue.splice(i, 1);
+      break;
+    }
+    if (!chosen) return;
+    if (chosen.kind === 'chat') {
+      lastChatReply = now;
+      if (chosen.viewer?.uniqueId) cooldowns.set(chosen.viewer.uniqueId, now);
+    }
+
+    const id = chosen.id;
+    const myEpoch = epoch;
+    let audioUrl = null;
+    let audioMeta = null;
+    if (settings.voiceEnabled && settings.ttsEngine !== 'off' && tts) {
+      try {
+        audioMeta = await tts.synthesize(chosen.text);
+        if (audioMeta) audioUrl = audioMeta.url;
+      } catch (err) {
+        logger.warn('game', 'tts failed, falling back to the browser voice', { error: String(err && err.message) });
+      }
+    }
+    // Stop / clear / AI-off may have happened while the TTS request was in flight.
+    if (myEpoch !== epoch || (!settings.aiEnabled && chosen.kind !== 'test')) return;
+
+    const durationMs = Math.max(1200, audioMeta?.estimateMs || estimateMs(chosen.text));
+    speaking = { id, text: chosen.text, viewerId: chosen.viewer?.uniqueId || null, until: Date.now() + durationMs + 6000 };
+    stats.spoken++;
+    broadcast({
+      t: 'speak',
+      data: {
+        id,
+        text: chosen.text,
+        audioUrl,
+        estimatedMs: durationMs,
+        voice: settings.voiceName || null,
+        rate: settings.rate,
+        volume: settings.volume,
+        voiceEnabled: settings.voiceEnabled,
+        mood: chosen.mood || 'warm',
+        gesture: chosen.gesture || 'talk',
+        kind: chosen.kind,
+        viewer: chosen.viewer || null,
+        test: !!chosen.test,
+      },
+    });
+    pushFeed({
+      kind: 'santa',
+      text: chosen.text,
+      viewer: chosen.viewer ? { uniqueId: chosen.viewer.uniqueId, nickname: chosen.viewer.displayName || chosen.viewer.nickname } : null,
+      audio: !!audioUrl,
+      test: !!chosen.test,
+    });
+    emitState(true);
+    // Safety net: if the stage never confirms, do not stay muted forever.
+    later(() => {
+      if (speaking && speaking.id === id) endSpeech(id, 'timeout');
+    }, durationMs + 8000);
+  }
+
+  function endSpeech(id, reason = 'done') {
+    if (!speaking || (id && speaking.id !== id)) return;
+    const wasId = speaking.id;
+    speaking = null;
+    lastSpeechEnd = Date.now();
+    idleAt = Date.now() + randIdle();
+    if (reason !== 'skip') logger.debug('game', 'speech ended', { id: wasId, reason });
+    emitState(true);
+    setTimeout(() => {
+      speakNext().catch((err) => logger.error('game', 'speakNext failed', { error: String(err) }));
+    }, config.timings.speechTailMs);
+  }
+
+  function emergencyStop() {
+    epoch++;
+    queue.length = 0;
+    speaking = null;
+    lastSpeechEnd = Date.now();
+    broadcast({ t: 'speech-cancel', data: { reason: 'emergency' } });
+    pushFeed({ kind: 'system', text: 'Speech stopped by the operator.' });
+    emitState(true);
+  }
+
+  // ---------------------------------------------------------------- ingestion
+  function noteMemory(viewer, intent) {
+    if (!intent) return;
+    viewer.memory.lastIntent = intent;
+    if (TOPIC_LABELS[intent]) viewer.memory.lastTopic = intent;
+  }
+
+  function respond(kind, viewer, payload, opts = {}) {
+    const line = dialogue.forEvent(kind, viewer, payload, opts);
+    if (!line) return;
+    enqueue({
+      ...line,
+      kind: kind === 'idle' ? 'idle' : kind === 'gift' ? 'gift' : kind,
+      viewer: viewer
+        ? { uniqueId: viewer.uniqueId, nickname: viewer.nickname, displayName: viewer.displayName, avatar: avatarFor(viewer) }
+        : null,
+      viewerLabel: viewer ? viewer.displayName : null,
+      test: !!viewer?.test,
+    });
+  }
+
+  function ingest(raw) {
+    const evt = normalizeEvent(raw);
+    if (!evt) return { ok: false, reason: 'invalid_event' };
+    const busy = queue.length >= 5;
+
+    if (evt.type === 'viewer_count') {
+      status.viewers = evt.viewerCount;
+      emitState();
+      return { ok: true };
+    }
+    if (evt.type === 'stream_end') {
+      status.connector = 'offline';
+      status.message = 'The LIVE ended.';
+      broadcast({ t: 'connector', data: { ...status } });
+      emitState(true);
+      return { ok: true };
+    }
+
+    const viewer = viewerFor(evt.user, { test: evt.test });
+
+    if (evt.type === 'join') {
+      stats.joins++;
+      pushFeed({ kind: 'join', viewer: { ...mini(viewer), returning: viewer.returning }, test: evt.test });
+      if (settings.aiEnabled) {
+        // Batch a burst of joins into one greeting instead of ten.
+        joinBuffer.viewers.push(viewer);
+        joinBuffer.test = joinBuffer.test || evt.test;
+        if (!joinBuffer.timer) {
+          joinBuffer.timer = later(() => {
+            const list = joinBuffer.viewers.splice(0, 3);
+            const test = joinBuffer.test;
+            joinBuffer.timer = null;
+            joinBuffer.test = false;
+            if (!list.length) return;
+            if (list.length === 1) {
+              const v = list[0];
+              let line = dialogue.forEvent('join', v, {}, {});
+              if (v.returning && v.memory.lastTopic && Math.random() < 0.5) {
+                const label = TOPIC_LABELS[v.memory.lastTopic];
+                if (label) line.text = `${line.text} Last time you asked me about ${label}.`.slice(0, config.maxLineChars);
+              }
+              enqueue({ ...line, kind: 'join', viewer: mini(v), viewerLabel: v.displayName, test });
+            } else {
+              const names = list.map((v) => v.sayName || v.displayName);
+              const joined = names.length === 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names[2]}`;
+              const line = dialogue.forEvent('join', list[0], {}, { groupNames: joined });
+              enqueue({ ...line, kind: 'join', viewer: mini(list[0]), viewerLabel: joined, test });
+            }
+            emitState(true);
+          }, config.timings.joinBatchMs);
+        }
+      }
+      emitState();
+      return { ok: true, viewer: viewer.uniqueId };
+    }
+
+    if (evt.type === 'follow') {
+      stats.follows++;
+      viewer.memory.followed = true;
+      pushFeed({ kind: 'follow', viewer: mini(viewer), test: evt.test });
+      respond('follow', viewer, {}, { busy });
+      emitState();
+      return { ok: true };
+    }
+
+    if (evt.type === 'share') {
+      stats.shares++;
+      pushFeed({ kind: 'share', viewer: mini(viewer), test: evt.test });
+      respond('share', viewer, {}, { busy });
+      emitState();
+      return { ok: true };
+    }
+
+    if (evt.type === 'subscribe') {
+      pushFeed({ kind: 'subscribe', viewer: mini(viewer), test: evt.test });
+      respond('subscribe', viewer, {}, { busy });
+      emitState();
+      return { ok: true };
+    }
+
+    if (evt.type === 'gift') {
+      stats.gifts += evt.count;
+      stats.coins += evt.coins;
+      viewer.gifts += evt.count;
+      viewer.coins += evt.coins;
+      pushFeed({
+        kind: 'gift',
+        viewer: mini(viewer),
+        gift: { name: evt.giftName, count: evt.count, coins: evt.coins },
+        test: evt.test,
+      });
+      lastGiftAt = Date.now();
+      const key = `${viewer.uniqueId}:${evt.giftId || evt.giftName}:${evt.streakId || 'x'}`;
+      const prev = pendingGift.get(key);
+      if (prev) {
+        clearTimer(prev.timer);
+        prev.event.count += evt.count;
+        prev.event.coins += evt.coins;
+        prev.event.streakEnd = evt.streakEnd;
+      }
+      const entry = prev || { event: { ...evt, count: evt.count, coins: evt.coins }, timer: null };
+      pendingGift.set(key, entry);
+      const flush = () => {
+        clearTimer(entry.timer);
+        pendingGift.delete(key);
+        const e = entry.event;
+        respond('gift', viewer, { giftName: e.giftName, count: e.count, coins: e.coins }, { busy });
+        broadcast({ t: 'gift-burst', data: { giftName: e.giftName, count: e.count, coins: e.coins, viewer: mini(viewer) } });
+        emitState(true);
+      };
+      if (evt.streakEnd) entry.timer = later(flush, config.timings.giftFlushMs);
+      else entry.timer = later(flush, config.timings.streakFlushMs);
+      emitState();
+      return { ok: true };
+    }
+
+    if (evt.type === 'like' || evt.type === 'like_batch') {
+      // TikTok's room total is authoritative when present; otherwise accumulate.
+      if (evt.totalLikeCount !== undefined) stats.likes = Math.max(stats.likes, evt.totalLikeCount);
+      else stats.likes += evt.count;
+      viewer.likes += evt.count;
+      const pending = pendingLikes.get(viewer.uniqueId) || { count: 0, timer: null, viewer };
+      pending.count += evt.count;
+      pending.viewer = viewer;
+      clearTimer(pending.timer);
+      pending.timer = later(() => {
+        pendingLikes.delete(viewer.uniqueId);
+        const batch = pending.count;
+        broadcast({ t: 'likes', data: { uniqueId: viewer.uniqueId, count: batch, total: stats.likes } });
+        if (settings.aiEnabled && Date.now() - lastLikeThanks > 25000 && batch >= 5) {
+          lastLikeThanks = Date.now();
+          respond('like', viewer, { count: batch }, { busy });
+        }
+        emitState();
+      }, config.timings.likeBatchMs);
+      pendingLikes.set(viewer.uniqueId, pending);
+      emitState();
+      return { ok: true };
+    }
+
+    if (evt.type === 'chat') {
+      stats.comments++;
+      viewer.comments++;
+      viewer.memory.chatCount++;
+      const verdict = checkComment(evt.text);
+      if (!verdict.allowed) {
+        pushFeed({ kind: 'comment', viewer: mini(viewer), text: evt.text, hidden: true, reason: verdict.reason, test: evt.test });
+        emitState();
+        return { ok: true, filtered: verdict.reason };
+      }
+      const cleanText = speakable(verdict.text, 220);
+      pushFeed({ kind: 'comment', viewer: mini(viewer), text: cleanText, test: evt.test });
+      if (settings.aiEnabled) {
+        const { intent } = classify(verdict.text);
+        noteMemory(viewer, intent);
+        const line = dialogue.forChat(viewer, verdict.text, verdict);
+        const askModel = llm && llm.enabled && (intent === 'unknown' || intent === 'question') && !verdict.safeOnly && !verdict.noRepeat;
+        if (askModel) {
+          // The curated library is the fallback, so a sleeping Ollama never mutes Santa.
+          const myEpoch = epoch;
+          llm
+            .reply({ text: verdict.text, name: viewer.sayName || viewer.displayName, memory: { ...viewer, lastTopic: viewer.memory.lastTopic } })
+            .then((answer) => {
+              if (myEpoch !== epoch || !settings.aiEnabled) return;
+              if (answer) {
+                enqueue({ text: answer, mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test, source: 'local-llm' });
+                emitState(true);
+              } else if (line) {
+                enqueue({ ...line, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test });
+                emitState(true);
+              }
+            })
+            .catch(() => {});
+        } else if (line) {
+          enqueue({ ...line, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test });
+        }
+      }
+      emitState();
+      return { ok: true };
+    }
+
+    return { ok: false, reason: 'unhandled' };
+  }
+
+  function mini(v) {
+    return {
+      uniqueId: v.uniqueId,
+      nickname: v.nickname,
+      displayName: v.displayName,
+      avatar: avatarFor(v),
+      returning: v.returning,
+    };
+  }
+
+  // -------------------------------------------------------------------- clock
+  function tick() {
+    try {
+      tickOnce();
+    } catch (err) {
+      // Never let one bad line take the whole LIVE down.
+      logger.error('game', 'tick failed', { error: String(err && err.message) });
+    }
+  }
+
+  function tickOnce() {
+    const now = Date.now();
+    if (!speaking && settings.aiEnabled && queue.length === 0 && now > idleAt && now - lastGiftAt > 12000) {
+      idleAt = now + randIdle();
+      respond('idle', null, {});
+    }
+    if (speaking && now > speaking.until) endSpeech(speaking.id, 'timeout');
+    speakNext().catch((err) => logger.error('game', 'speakNext failed', { error: String(err) }));
+    // Keep session memory from growing without bound on a very long stream.
+    if (viewers.size > 800) {
+      const oldest = [...viewers.values()].sort((a, b) => a.lastSeen - b.lastSeen).slice(0, 200);
+      for (const v of oldest) viewers.delete(v.uniqueId);
+    }
+  }
+  const clock = setInterval(tick, config.timings.tickMs);
+  clock.unref?.();
+
+  // ------------------------------------------------------------------ control
+  const api = {
+    state,
+    ingest,
+    normalizeEvent,
+    endSpeech,
+    updateSettings(patch = {}) {
+      for (const key of ['aiEnabled', 'voiceEnabled', 'volume', 'rate', 'voiceName', 'ttsEngine', 'lipSync', 'subtitles']) {
+        if (patch[key] !== undefined) settings[key] = patch[key];
+      }
+      settings.volume = Math.max(0, Math.min(1, Number(settings.volume) || 0));
+      settings.rate = Math.max(0.6, Math.min(1.6, Number(settings.rate) || 1));
+      if (!['auto', 'edge', 'browser', 'off'].includes(settings.ttsEngine)) settings.ttsEngine = config.tts.engine;
+      if (typeof settings.voiceName !== 'string') settings.voiceName = '';
+      settings.voiceName = settings.voiceName.slice(0, 80);
+      settings.aiEnabled = !!settings.aiEnabled;
+      settings.voiceEnabled = !!settings.voiceEnabled;
+      settings.lipSync = !!settings.lipSync;
+      settings.subtitles = !!settings.subtitles;
+      if (!settings.aiEnabled) {
+        epoch++;
+        queue.length = 0;
+        if (speaking) {
+          speaking = null;
+          broadcast({ t: 'speech-cancel', data: { reason: 'ai-off' } });
+        }
+      }
+      broadcast({ t: 'settings', data: { ...settings } });
+      emitState(true);
+      return settings;
+    },
+    setConnector(statusPatch) {
+      Object.assign(status, statusPatch);
+      broadcast({ t: 'connector', data: { ...status } });
+      emitState(true);
+    },
+    testSay(text, name = 'TestViewer') {
+      const viewer = viewerFor({ uniqueId: 'test:' + sanitizeName(name).toLowerCase(), nickname: name, avatarUrl: null }, { test: true });
+      viewer.test = true;
+      const clean = speakable(text, config.maxLineChars);
+      // Operator-initiated: works even while autonomous AI is paused.
+      enqueue(
+        { text: clean, mood: 'cheerful', gesture: 'talk', priority: 100, kind: 'test', viewer: mini(viewer), viewerLabel: viewer.displayName, test: true },
+        { force: true },
+      );
+      pushFeed({ kind: 'test', text: clean, viewer: mini(viewer), test: true });
+      speakNext().catch(() => {});
+      emitState(true);
+      return clean;
+    },
+    testComment(text, name = 'TestViewer') {
+      return api.ingest({ type: 'chat', text, user: { uniqueId: 'test:' + name.toLowerCase().replace(/\W/g, ''), nickname: name }, test: true });
+    },
+    emergencyStop,
+    testAnimation(gesture) {
+      broadcast({ t: 'animation', data: { gesture, mood: 'cheerful' } });
+    },
+    clearMemory() {
+      epoch++;
+      speaking = null;
+      broadcast({ t: 'speech-cancel', data: { reason: 'memory-cleared' } });
+      viewers.clear();
+      cooldowns.clear();
+      feed.length = 0;
+      queue.length = 0;
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+      pendingGift.clear();
+      pendingLikes.clear();
+      pushFeed({ kind: 'system', text: 'Session memory cleared.' });
+      broadcast({ t: 'memory-cleared' });
+      emitState(true);
+    },
+    getViewerAvatarUrl(uniqueId) {
+      const v = viewers.get(uniqueId);
+      return v?.avatarUrl || null;
+    },
+    stop() {
+      clearInterval(clock);
+      for (const t of timers) clearTimeout(t);
+      timers.clear();
+    },
+    settings,
+    status,
+    stats,
+    dialogue,
+  };
+  return api;
+}

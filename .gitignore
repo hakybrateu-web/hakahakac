@@ -1,10 +1,7 @@
-node_modules
-.next
-out
-.parked-api
-.shots
+node_modules/
+data/
 .env
 .env.local
 *.log
-next-env.d.ts
-tsconfig.tsbuildinfo
+*.zip
+.DS_Store

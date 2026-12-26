@@ -1,0 +1,167 @@
+# Setup
+
+## 1. Requirements
+
+| Requirement | Value |
+| --- | --- |
+| Node.js | **20.11 or newer** (developed on 22.22.3) |
+| npm | 10+ (uses `package-lock.json`) |
+| OS | Linux, macOS or Windows; a small VPS is enough (1 vCPU / 1 GB works) |
+| Network | Outbound HTTPS/WSS from the server to TikTok and (optionally) Microsoft Edge TTS |
+| Browser | Android Chrome 100+ / iOS Safari 16+; WebGL 2. Desktop Chrome works for testing |
+| Disk | ~120 MB with `node_modules`, ~2.2 MB for the built game, plus the audio and avatar cache |
+
+**The backend is mandatory.** Static hosting (GitHub Pages, Netlify, plain S3)
+cannot receive TikTok LIVE events, cannot hold the admin token and cannot synthesise
+the server voice. The stage is a browser page, but the show runs on the Node server.
+
+## 2. Install and run
+
+```bash
+cd santa-ai-live
+npm ci
+npm run build
+npm start
+```
+
+Open:
+
+- stage — `http://localhost:3000/`
+- admin — `http://localhost:3000/admin`
+- health — `http://localhost:3000/health`
+- public state (read-only) — `http://localhost:3000/api/state`
+
+The admin token is printed once at startup and saved to `data/admin-token.txt`
+(mode 0600). Set `ADMIN_TOKEN` in `.env` to choose your own.
+
+### From an Android phone on the same Wi-Fi
+
+1. Find the computer’s LAN IP (`ip addr` / `ipconfig`).
+2. Open `http://192.168.x.x:3000/` in Chrome, rotate to portrait.
+3. Tap **Enter the workshop** once — Android only allows audio after a tap.
+4. For the operator panel use a second device or a desktop tab at `/admin`.
+
+Chrome on Android allows `http://` for local network pages. A public deployment
+should use HTTPS (see `DEPLOYMENT.md`), which also makes the browser’s voice and
+audio APIs more reliable.
+
+## 3. Environment variables
+
+Copy `.env.example` to `.env` (or use real environment variables). Every value has
+a working default; the game starts with no `.env` at all.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP/WebSocket port |
+| `HOST` | `0.0.0.0` | Bind address |
+| `ADMIN_TOKEN` | generated | Admin password. Empty = generate in `data/admin-token.txt` |
+| `TIKTOK_USERNAME` | empty | Prefill / auto-connect username |
+| `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot |
+| `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for flows that need a signed-in session |
+| `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
+| `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
+| `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
+| `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
+| `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
+| `TTS_RATE` | `-8%` | Slightly slower than normal |
+| `TTS_PITCH` | `-12Hz` | Lower pitch for a Santa timbre |
+| `TTS_TIMEOUT_MS` | `12000` | Per-line synthesis timeout |
+| `TTS_PAUSE_AFTER_FAILURES` | `2` | Consecutive failures before the server voice pauses |
+| `TTS_PAUSE_MS` | `120000` | Pause length before retrying the server voice |
+| `LLM_ENABLED` | `0` | Use a local OpenAI-compatible model for unknown questions |
+| `LLM_URL` | `http://127.0.0.1:11434/v1/chat/completions` | Ollama default |
+| `LLM_MODEL` | `llama3.2:3b` | Any local model |
+| `LLM_API_KEY` | empty | Only for a local server that requires one; never a paid key |
+| `CHAT_REPLY_COOLDOWN_MS` | `6500` | Global gap between chat answers |
+| `PER_VIEWER_CHAT_COOLDOWN_MS` | `22000` | Per-viewer gap |
+| `IDLE_MIN_MS` / `IDLE_MAX_MS` | `18000` / `42000` | Quiet-room chatter window |
+| `ALLOW_SIMULATION` | `0` | `1` enables the admin test-event buttons (labelled TEST). Keep 0 on a real stream |
+| `DATA_DIR` | `./data` | Admin token, TTS cache, avatar cache |
+| `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
+
+## 4. Connecting a real LIVE
+
+1. Start the LIVE on TikTok from the account whose chat you want to read (for
+   example a phone camera pointed at the screen, or the stream itself).
+2. In `/admin`, enter the username (with or without `@`, or paste the profile URL).
+3. Press **Connect**. The pill turns green when TikTok accepts the room.
+4. Events appear in the event log and on the stage. Gift streaks are merged; join
+   bursts are greeted together; likes are aggregated.
+
+If the account is not LIVE, the panel says so in plain language. If TikTok refuses
+the signature, the panel says the unofficial connector may need an update — see
+`DEPLOYMENT.md` for the signing options. The connector gives up after 45 seconds
+with a readable timeout instead of hanging the button.
+
+## 5. Dev mode
+
+```bash
+npm run dev
+```
+
+Runs the API/connector (`server/index.js --watch`) on port 3000 and Vite on port
+5173 with proxies for `/api`, `/avatar`, `/tts` and `/ws`. Open
+`http://localhost:5173/` while editing; the production server serves `dist/`, so run
+`npm run build` before `npm start` after changing frontend code.
+
+Other scripts:
+
+| Script | Purpose |
+| --- | --- |
+| `npm test` | 65 automated tests (`node:test`) |
+| `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
+| `npm run dev:server` | Backend only |
+| `npm run dev:client` | Vite only (expects the backend on 3000) |
+
+## 6. Protocol (for integrators)
+
+WebSocket endpoint: `/ws`. JSON frames `{ "t": string, "data"?: object }`.
+
+Server → browser:
+
+| `t` | Payload |
+| --- | --- |
+| `hello` | `{ version, state, log }` on connect |
+| `state` | full show state (status, settings, stats, viewers, feed, speaking, queue, test, tts, llm) |
+| `speak` | `{ id, text, audioUrl, estimatedMs, voice, rate, volume, voiceEnabled, mood, gesture, kind, viewer, test }` |
+| `speech-cancel` | `{ reason }` — stop audio immediately |
+| `gift-burst` | `{ giftName, count, coins, viewer }` |
+| `animation` | `{ gesture, mood }` |
+| `connector` | connector status |
+| `settings` | live settings |
+| `memory-cleared` | session memory reset |
+| `log` | log entry (admin viewers) |
+| `error` | `{ message, code }` |
+
+Browser → server:
+
+| `t` | Payload | Auth |
+| --- | --- | --- |
+| `hello` | `{ role: 'stage' }` or `{ token }` | token for admin |
+| `ping` | — | — |
+| `speech-end` / `speech-failed` | `{ id }` | — |
+| `settings` | partial settings | token |
+| `connect` / `disconnect` | `{ username }` | token |
+| `test-say` | `{ text, name }` | token |
+| `stop-speech` / `clear-memory` | — | token |
+| `animation` | `{ gesture }` | token |
+| `test-event` | `{ event }` | token + `ALLOW_SIMULATION=1` |
+
+HTTP admin endpoints (`Authorization: Bearer <token>`): `/api/admin/{login,
+connect,disconnect,settings,test-say,test-event,animation,stop-speech,
+clear-memory,check-comment}` and `/api/log`. Avatars: `/avatar/:uid`. Audio:
+`/tts/:hash.mp3` (hashes only, traversal-safe).
+
+## 7. Troubleshooting
+
+| Symptom | Cause / fix |
+| --- | --- |
+| Stage says “WebGL could not start” | Browser/GPU blocks WebGL 2. Use Chrome on Android, close heavy tabs, disable “Lite mode” |
+| No sound until a tap | Android autoplay policy — tap **Enter the workshop** |
+| Voice is robotic | The Edge voice was unreachable and the device voice is speaking; check the panel’s voice line and server logs |
+| “Admin token required” | Log in with the token from `data/admin-token.txt`; the panel stores it in `localStorage` |
+| Connect fails: “not LIVE” | Start the LIVE first; the connector only reads an active room |
+| Connect fails: signature errors | Unofficial API change; update `tiktok-live-connector`, or configure a signing key as described in `DEPLOYMENT.md` |
+| Avatars are coloured initials | TikTok’s signed URL expired or hotlink-blocked; the fallback is intentional. Cached avatars keep working for 10 minutes |
+| Text becomes captions only | Voice disabled, `TTS_ENGINE=off`, or the device has no English speech voice |
+| `ALLOW_SIMULATION` enabled | Only for testing; events are labelled TEST and the panel hides test buttons when off |
