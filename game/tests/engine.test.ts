@@ -11,7 +11,7 @@ const advance=(game:ArenaGame,seconds:number)=>{
 };
 
 test('first like spawns one fighter; batches upgrade same user, duplicate event is inert',()=>{
-  const game=new ArenaGame({mode:'live',random:()=>.5});
+  const game=new ArenaGame({random:()=>.5});
   assert.equal(like(game,1,1),true);
   const p=game.players.get(viewer(1).id)!;
   assert.equal(game.players.size,1);assert.equal(game.spawnedPlayers().length,1);
@@ -23,7 +23,7 @@ test('first like spawns one fighter; batches upgrade same user, duplicate event 
 });
 
 test('single batched like crosses every configurable milestone once',()=>{
-  const game=new ArenaGame({mode:'live'});
+  const game=new ArenaGame();
   like(game,1,1001);
   const p=game.players.get(viewer(1).id)!;
   assert.equal(p.milestones,5);assert.equal(p.weapon,'legendary');
@@ -33,7 +33,7 @@ test('single batched like crosses every configurable milestone once',()=>{
 });
 
 test('follow arriving before first like is stored, applied on spawn, never double awarded',()=>{
-  const game=new ArenaGame({mode:'live'});const v=viewer(2);
+  const game=new ArenaGame();const v=viewer(2);
   game.ingest({kind:'follow',viewer:v,eventId:'f1'});
   const p=game.players.get(v.id)!;
   assert.equal(p.spawned,false);assert.equal(p.followed,true);assert.equal(p.weapon,'rifle');
@@ -44,30 +44,30 @@ test('follow arriving before first like is stored, applied on spawn, never doubl
 });
 
 test('join and comment do not create fighters in production',()=>{
-  const game=new ArenaGame({mode:'live'});const v=viewer(2);
+  const game=new ArenaGame();const v=viewer(2);
   game.ingest({kind:'member',viewer:v});game.ingest({kind:'chat',viewer:v,text:'fight!'});
   assert.equal(game.players.size,0);assert.equal(game.ranking().length,0);
   advance(game,8);assert.equal(game.enemies.size,0);
-  assert.equal(game.debugDefeatBoss(),false);
+  assert.equal(game.boss.level,1);
 });
 
-test('boss HP grows with a fresh party but not after damage; debug defeat never fabricates rank points',()=>{
-  const game=new ArenaGame({mode:'simulation',random:()=>.5});
+test('boss HP scales with a fresh party, but not after the first real damage',()=>{
+  const game=new ArenaGame({random:()=>.5});
   like(game,1,1);
   const solo=game.boss.maxHp;
   for(let n=2;n<=5;n++)like(game,n,1,`join-${n}`);
   assert.ok(game.boss.maxHp>solo);
   const damaged=game.boss.maxHp;
-  game.damageBoss(120,viewer(1).id);
+  assert.equal(game.damageBoss(120,viewer(1).id),120);
   like(game,6,1,'late-join');
   assert.equal(game.boss.maxHp,damaged);
-  const rankBefore=game.ranking().map(p=>p.damage);
-  game.debugDefeatBoss();
-  assert.deepEqual(game.ranking().map(p=>p.damage),rankBefore);
+  assert.equal(game.boss.hp,damaged-120);
+  assert.equal(game.ranking()[0]?.id,viewer(1).id);
+  assert.equal(game.ranking()[0]?.damage,120);
 });
 
 test('gift metadata drives distinct tiers; Rose is a special attack; unknown value is not invented',()=>{
-  const game=new ArenaGame({mode:'live'});const v=viewer(3);
+  const game=new ArenaGame();const v=viewer(3);
   game.ingest({kind:'gift',viewer:v,giftId:'123',giftName:'Rose',diamondCount:1,repeatCount:1,eventId:'g1'});
   const p=game.players.get(v.id)!;
   assert.equal(p.spawned,true);assert.ok(p.boostUntil>0);assert.equal(game.projectiles.length,10);
@@ -85,7 +85,7 @@ test('gift metadata drives distinct tiers; Rose is a special attack; unknown val
 });
 
 test('automatic projectiles inflict real boss/enemy damage, enemies hunt players',()=>{
-  const game=new ArenaGame({mode:'simulation',random:()=>.4});
+  const game=new ArenaGame({random:()=>.4});
   like(game,1,52);like(game,2,1,'l2');
   const bossStart=game.boss.hp;
   advance(game,8);
@@ -97,7 +97,7 @@ test('automatic projectiles inflict real boss/enemy damage, enemies hunt players
 });
 
 test('melee AI can down a player; player dies and redeploys after cooldown',()=>{
-  const game=new ArenaGame({mode:'simulation',random:()=>.5});like(game,1,1);
+  const game=new ArenaGame({random:()=>.5});like(game,1,1);
   const p=game.players.get(viewer(1).id)!;
   advance(game,2);
   p.hp=10;
@@ -111,7 +111,7 @@ test('melee AI can down a player; player dies and redeploys after cooldown',()=>
 });
 
 test('ranking uses only actual effective damage and clamps overkill to remaining HP',()=>{
-  const game=new ArenaGame({mode:'simulation'});like(game,1,1);like(game,2,1,'l2');
+  const game=new ArenaGame();like(game,1,1);like(game,2,1,'l2');
   const a=viewer(1).id,b=viewer(2).id;
   assert.equal(game.damageBoss(300,a),300);
   assert.equal(game.damageBoss(500,b),500);
@@ -124,14 +124,14 @@ test('ranking uses only actual effective damage and clamps overkill to remaining
 });
 
 test('bosses 1 through 7 progress, have varying variants/patterns and increasing HP',()=>{
-  const game=new ArenaGame({mode:'simulation',random:()=>.3});like(game,1,120);
+  const game=new ArenaGame({random:()=>.3});like(game,1,120);
   const hp:number[]=[];const looks:number[]=[];
   for(let level=1;level<=7;level++) {
     assert.equal(game.boss.level,level);
     hp.push(game.boss.maxHp);looks.push(game.boss.variant);
     assert.ok(game.boss.name.length>4);
     if(level<7){
-      assert.equal(game.debugDefeatBoss(),true);
+      assert.equal(game.damageBoss(game.boss.hp,viewer(1).id),hp[level-1]);
       assert.equal(game.boss.transition,true);
       advance(game,3.6);
       assert.equal(game.boss.transition,false);
@@ -143,12 +143,12 @@ test('bosses 1 through 7 progress, have varying variants/patterns and increasing
 });
 
 test('progression, rank and dedup keys survive an atomic checkpoint restore',()=>{
-  const game=new ArenaGame({mode:'live'});
+  const game=new ArenaGame();
   like(game,1,201,'first-batch');
   game.ingest({kind:'follow',viewer:viewer(1),eventId:'follow-1'});
   game.damageBoss(250,viewer(1).id);
   const saved=game.save();
-  const restarted=new ArenaGame({mode:'live'});restarted.restore(saved);
+  const restarted=new ArenaGame();restarted.restore(saved);
   const p=restarted.players.get(viewer(1).id)!;
   assert.equal(p.likes,201);assert.equal(p.followed,true);
   assert.equal(p.damageDealt,250);assert.equal(p.maxHp,210);
@@ -157,7 +157,7 @@ test('progression, rank and dedup keys survive an atomic checkpoint restore',()=
 });
 
 test('crowded arena keeps render/projectile/enemy/effect budgets bounded',()=>{
-  const game=new ArenaGame({mode:'simulation',random:()=>.7});
+  const game=new ArenaGame({random:()=>.7});
   for(let n=1;n<=85;n++)like(game,n,1,`test-${n}`);
   advance(game,5);
   const view=game.snapshot();

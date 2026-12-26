@@ -5,7 +5,7 @@ import type { ArenaEffect, GameSnapshot, PublicStatus, RankEntry, ServerMessage 
 const byId=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const ranking=byId('ranking');
 const activity=byId('activity-feed');
-const badge=byId('mode-badge');
+const badge=byId('status-badge');
 const strip=byId('connection-strip');
 const connectionDetail=byId('connection-detail');
 const settings=byId('settings');
@@ -14,16 +14,13 @@ const creator=byId<HTMLInputElement>('creator-input');
 const tokenInput=byId<HTMLInputElement>('token-input');
 const message=byId('settings-message');
 const toast=byId('toast');
-const devPanel=byId('dev-panel');
-const devToggle=byId<HTMLButtonElement>('dev-toggle');
 const soundButton=byId<HTMLButtonElement>('sound-toggle');
 const connectButton=byId<HTMLButtonElement>('connect-button');
 const disconnectButton=byId<HTMLButtonElement>('disconnect-button');
-const settingMode=byId('settings-mode');
+const settingsStatus=byId('settings-status');
 const calloutBox=byId('callout');
 const calloutTitle=byId('callout-title');
 const calloutSub=byId('callout-sub');
-let status:PublicStatus|null=null;
 let lastFeed='';
 let socket:WebSocket|null=null;
 let reconnectTimer:number|undefined;
@@ -81,32 +78,23 @@ function settingsMessage(text:string,error=false) {
   message.classList.toggle('error',error);
 }
 function renderStatus(data:PublicStatus) {
-  status=data;
-  const sim=data.mode==='simulation';
-  const live=data.connection==='connected'&&!sim;
-  const label=sim?'SIMULATION':live?`LIVE · @${data.creator||''}`:
+  const live=data.connection==='connected';
+  const label=live?`LIVE · @${data.creator||''}`:
     data.connection==='reconnecting'?'RECONNECTING':data.connection==='connecting'?'CONNECTING':
     data.connection==='offline'?'CREATOR OFFLINE':'AWAITING LIVE';
   badge.textContent='';const light=document.createElement('i');badge.append(light,document.createTextNode(` ${label}`));
-  badge.className=`mode-badge ${sim?'sim':live?'live':'offline'}`;
-  document.title=sim?'Boss Arena | SIMULATION':live?'Boss Arena | LIVE':'Boss Arena | Awaiting LIVE';
-  byId('desktop-headline').textContent=sim?'SIM\nARENA\nACTIVE.':live?'THE\nARENA\nIS LIVE.':'THE\nARENA\nAWAITS.';
-  strip.className=`connection-strip ${sim?'sim':live?'live':''}`;
+  badge.className=`status-badge ${live?'live':'offline'}`;
+  document.title=live?'Boss Arena | LIVE':'Boss Arena | Awaiting LIVE';
+  byId('desktop-headline').textContent=live?'THE\nARENA\nIS LIVE.':'THE\nARENA\nAWAITS.';
+  strip.className=`connection-strip ${live?'live':''}`;
   connectionDetail.textContent=data.detail;
-  const rankContext=byId('leader-caption').querySelector('.muted');
-  if(rankContext)rankContext.textContent=sim?'/ SIM':'/ LIVE';
   const combatState=document.querySelector('.auto-label b');
-  if(combatState)combatState.textContent=sim||live?'ACTIVE':'STANDBY';
-  devToggle.classList.toggle('hidden',!sim);
-  if(!sim)devPanel.classList.add('hidden');
-  settingMode.textContent=sim?'SIMULATION · NOT CONNECTED TO TIKTOK':live?`LIVE CONNECTED · @${data.creator}`:
+  if(combatState)combatState.textContent=live?'ACTIVE':'STANDBY';
+  settingsStatus.textContent=live?`LIVE CONNECTED · @${data.creator}`:
     `LIVE INPUT · ${data.connection.toUpperCase()}`;
-  settingMode.classList.toggle('live',live);
-  connectButton.disabled=sim;
-  disconnectButton.disabled=sim||data.connection==='idle'||data.connection==='disconnected';
-  creator.disabled=sim;
+  settingsStatus.classList.toggle('live',live);
+  disconnectButton.disabled=data.connection==='idle'||data.connection==='disconnected';
   if(data.creator && creator.value!==data.creator && document.activeElement!==creator)creator.value=data.creator;
-  if(sim)settingsMessage('Test mode is isolated from TikTok. Restart without DEV_SIMULATION to use a real LIVE username.');
 }
 function formatDamage(value:number) {
   if(value>=1_000_000)return `${(value/1_000_000).toFixed(1)}M`;
@@ -176,7 +164,7 @@ function renderSnapshot(snapshot:GameSnapshot) {
       activity.replaceChildren(...rows);
     } else {
       const empty=document.createElement('p');empty.className='feed-empty';
-      empty.textContent=snapshot.mode==='simulation'?'Synthetic fighters are preparing for battle.':'Waiting for the first real LIVE fighter.';
+      empty.textContent='Waiting for the first real LIVE fighter.';
       activity.replaceChildren(empty);
     }
   }
@@ -201,7 +189,7 @@ function openSocket() {
   socket.onclose=()=>{
     socket=null;
     connectionDetail.textContent='Arena server unavailable · reconnecting…';
-    badge.className='mode-badge offline';
+    badge.className='status-badge offline';
     badge.textContent='SERVER OFFLINE';
     document.title='Boss Arena | Server Offline';
     byId('desktop-headline').textContent='ARENA\nSERVER\nOFFLINE.';
@@ -224,7 +212,7 @@ openSocket();
 byId('open-settings').addEventListener('click',()=>settings.classList.remove('hidden'));
 byId('close-settings').addEventListener('click',()=>settings.classList.add('hidden'));
 settings.addEventListener('click',(event)=>{if(event.target===settings)settings.classList.add('hidden');});
-document.addEventListener('keydown',(event)=>{if(event.key==='Escape'){settings.classList.add('hidden');devPanel.classList.add('hidden');}});
+document.addEventListener('keydown',(event)=>{if(event.key==='Escape')settings.classList.add('hidden');});
 try {tokenInput.value=sessionStorage.getItem('arena-operator-token')??'';}catch { /* private browsing */ }
 async function api(path:string,body:Record<string,unknown>={}) {
   const token=tokenInput.value.trim();
@@ -233,13 +221,12 @@ async function api(path:string,body:Record<string,unknown>={}) {
     method:'POST',headers:{'Content-Type':'application/json',...(token?{'X-Admin-Token':token}:{})},
     body:JSON.stringify(body),
   });
-  const data=await response.json() as {error?:string;simulated?:boolean};
+  const data=await response.json() as {error?:string};
   if(!response.ok)throw new Error(data.error??`Server returned ${response.status}`);
   return data;
 }
 form.addEventListener('submit',event=>{
   event.preventDefault();
-  if(status?.mode==='simulation')return;
   connectButton.disabled=true;
   settingsMessage('Connecting… the creator must be broadcasting.');
   void api('/api/connect',{username:creator.value}).then(()=>{
@@ -249,19 +236,4 @@ form.addEventListener('submit',event=>{
 });
 disconnectButton.addEventListener('click',()=>{
   void api('/api/disconnect').then(()=>showToast('Disconnected from creator')).catch(error=>settingsMessage((error as Error).message,true));
-});
-devToggle.addEventListener('click',()=>devPanel.classList.toggle('hidden'));
-byId('dev-close').addEventListener('click',()=>devPanel.classList.add('hidden'));
-const devSelect=byId<HTMLSelectElement>('dev-player');
-devPanel.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>{
-  button.addEventListener('click',()=>{
-    const action=button.dataset.action;
-    const path=action==='defeat'?'/api/dev/defeat':'/api/dev/event';
-    const body:Record<string,unknown>=action==='defeat'?{}:{
-      kind:action,id:devSelect.value,count:Number(button.dataset.count)||1,
-      gift:button.dataset.gift,text:'Ready for battle!',
-    };
-    void api(path,body).then(()=>showToast(action==='defeat'?'Simulated boss defeat triggered':`Synthetic ${action} event sent`))
-      .catch(error=>showToast((error as Error).message));
-  });
 });

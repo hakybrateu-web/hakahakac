@@ -1,14 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { resolve, sep, extname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { ViteDevServer } from 'vite';
 import { LIMITS, SNAPSHOT_HZ, TICK_HZ } from '../../shared/config';
-import type { ArenaEvent, PublicStatus, ServerMessage, Viewer } from '../../shared/types';
+import type { PublicStatus, ServerMessage } from '../../shared/types';
 import { ArenaGame } from './engine';
 import { LiveBridge, creatorHandle, type ConnectorLike } from './live';
 import { ArenaStore } from './store';
@@ -91,43 +91,21 @@ async function serveFile(req:IncomingMessage,res:ServerResponse,pathname:string)
   }
 }
 
-const devNames=['SIM NOVA','SIM ATLAS','SIM CYRA','SIM VECTOR','SIM KIRA','SIM ORBIT'];
-function simViewer(id:string):Viewer {
-  const index=Math.max(0,Math.min(99,Number(id.match(/\d+/)?.[0]??0)-1));
-  const username=devNames[index]??`SIM PILOT ${index+1}`;
-  return {id,username,displayName:username,avatarUrl:null};
-}
-function seedTestPlayers(game:ArenaGame) {
-  if(game.spawnedPlayers().length)return;
-  for(let n=1;n<=5;n++)game.ingest({kind:'member',viewer:simViewer(`sim-${n}`),eventId:randomUUID()});
-  [53,126,18,218,4].forEach((likes,index)=>
-    game.ingest({kind:'like',viewer:simViewer(`sim-${index+1}`),count:likes,eventId:randomUUID()}));
-  game.ingest({kind:'follow',viewer:simViewer('sim-1'),eventId:randomUUID()});
-}
-
 export interface AppOptions {
-  port?:number; mode?:'live'|'simulation'; useVite?:boolean;
-  adminToken?:string|null; openDevControls?:boolean; statePath?:string;
+  port?:number; useVite?:boolean; adminToken?:string|null;
   dataDir?:string; connectorFactory?:(creator:string)=>ConnectorLike;
-  seedSimulation?:boolean;
 }
-/** Injectable options allow HTTP/WS tests without TikTok, Vite or a real port. */
+/** Injectable connector and storage location allow offline HTTP/WS tests without a real LIVE room. */
 export async function startApp(options:AppOptions={}) {
-  const mode=options.mode??(process.env.DEV_SIMULATION==='1'?'simulation':'live');
   const useVite=options.useVite??process.env.NODE_ENV==='development';
   const port=options.port??Number(process.env.PORT||3000);
   const adminToken=options.adminToken??process.env.ADMIN_TOKEN??null;
-  const openDevControls=options.openDevControls??process.env.DEV_OPEN_CONTROLS==='1';
   const dataDir=options.dataDir??resolve(projectRoot,'data');
-  // Simulation has its own checkpoint. A LIVE creator gets a separate file;
-  // changing usernames cannot mix two audiences' identities or rankings.
-  let store:ArenaStore|null=(mode==='simulation'||options.statePath)
-    ?new ArenaStore(options.statePath??resolve(dataDir,'simulation.json')):null;
-  const storeFor=(handle:string)=>new ArenaStore(options.statePath??resolve(dataDir,'creators',`${handle.toLowerCase()}.json`));
-  const game=new ArenaGame({mode});
-  const saved=await store?.load();
-  if(saved)game.restore(saved);
-  if(mode==='simulation'&&(options.seedSimulation??true))seedTestPlayers(game);
+  // A LIVE creator gets a separate checkpoint. No audience data is loaded
+  // before an authorized creator is selected, even if old files exist.
+  let store:ArenaStore|null=null;
+  const storeFor=(handle:string)=>new ArenaStore(resolve(dataDir,'creators',`${handle.toLowerCase()}.json`));
+  const game=new ArenaGame();
   const avatarCache=new AvatarCache();
   const clients=new Set<WebSocket>();
   let vite:ViteDevServer|null=null;
@@ -156,17 +134,15 @@ export async function startApp(options:AppOptions={}) {
   };
   function status():PublicStatus {
     return {
-      mode,connection:mode==='simulation'?'idle':bridge.state.connection,
-      creator:mode==='simulation'?null:bridge.state.creator,
-      roomId:mode==='simulation'?null:bridge.state.roomId,
-      detail:mode==='simulation'?'SIMULATION / DEV · no TikTok events are being received':bridge.state.detail,
+      connection:bridge.state.connection,creator:bridge.state.creator,
+      roomId:bridge.state.roomId,detail:bridge.state.detail,
       bossLevel:game.boss.level,players:game.spawnedPlayers().length,
-      viewers:mode==='simulation'?null:bridge.state.viewers,
+      viewers:bridge.state.viewers,
       uptimeSeconds:Math.round((Date.now()-started)/1000),operatorRequired:true,
     };
   }
   async function handleApi(req:IncomingMessage,res:ServerResponse,pathname:string) {
-    if(req.method==='GET'&&pathname==='/api/health')return respond(res,200,{ok:true,mode,bossLevel:game.boss.level});
+    if(req.method==='GET'&&pathname==='/api/health')return respond(res,200,{ok:true,bossLevel:game.boss.level});
     if(req.method==='GET'&&pathname==='/api/status')return respond(res,200,status());
     if(req.method==='GET'&&pathname.startsWith('/api/avatar/')) {
       let id:string;
@@ -178,39 +154,12 @@ export async function startApp(options:AppOptions={}) {
       res.writeHead(200,{...headers,'Content-Type':image.mime,'Cache-Control':'public, max-age=300','Content-Length':image.bytes.length});
       res.end(image.bytes);return;
     }
-    if(req.method!=='POST')return respond(res,404,{error:'Unknown API endpoint'});
+    if(req.method!=='POST'||(pathname!=='/api/connect'&&pathname!=='/api/disconnect'))
+      return respond(res,404,{error:'Unknown API endpoint'});
     if(!originMatches(req))return respond(res,403,{error:'Wrong origin'});
-    const isDev=pathname.startsWith('/api/dev/');
-    if(isDev&&mode!=='simulation')return respond(res,404,{error:'Developer controls disabled in LIVE mode'});
-    if(isDev&&!openDevControls&&!authorized(req,adminToken))return respond(res,403,{error:'Operator key required for test controls'});
-    if(!isDev&&!authorized(req,adminToken))return respond(res,403,{error:adminToken?'Invalid operator key':'Set ADMIN_TOKEN (at least 12 characters) on the server to enable LIVE controls'});
-    if(isDev&&pathname==='/api/dev/defeat') {
-      game.debugDefeatBoss();return respond(res,200,{ok:true,level:game.boss.level});
-    }
-    if(isDev&&pathname==='/api/dev/seed') {
-      seedTestPlayers(game);return respond(res,200,{ok:true,players:game.spawnedPlayers().length});
-    }
+    if(!authorized(req,adminToken))return respond(res,403,{error:adminToken?'Invalid operator key':'Set ADMIN_TOKEN (at least 12 characters) on the server to enable LIVE controls'});
     let body:Record<string,unknown>;
     try {body=await readBody(req);}catch(error){return respond(res,400,{error:(error as Error).message});}
-    if(isDev&&pathname==='/api/dev/event') {
-      const userId=typeof body.id==='string'&&/^sim-[a-z0-9-]{1,20}$/.test(body.id)?body.id:'sim-1';
-      const viewer=simViewer(userId);
-      const eventId=randomUUID();
-      let event:ArenaEvent|null=null;
-      if(body.kind==='member')event={kind:'member',viewer,eventId};
-      if(body.kind==='chat')event={kind:'chat',viewer,text:typeof body.text==='string'?body.text.slice(0,100):'Ready for battle',eventId};
-      if(body.kind==='follow')event={kind:'follow',viewer,eventId};
-      if(body.kind==='like')event={kind:'like',viewer,count:Math.min(2000,Math.max(1,Math.floor(Number(body.count)||1))),eventId};
-      if(body.kind==='gift') {
-        const variant=body.gift==='rose'?'rose':body.gift==='legendary'?'legendary':body.gift==='heavy'?'heavy':'small';
-        const values={rose:1,small:5,heavy:500,legendary:2000};
-        event={kind:'gift',viewer,eventId,giftId:`SIM-${variant}`,giftName:variant==='rose'?'Rose':`Test ${variant}`,
-          diamondCount:values[variant],repeatCount:1};
-      }
-      if(!event)return respond(res,400,{error:'Unknown simulation event'});
-      game.ingest(event);return respond(res,200,{ok:true,simulated:true});
-    }
-    if(mode==='simulation')return respond(res,409,{error:'Stop simulation mode before connecting a real LIVE creator'});
     if(pathname==='/api/connect') {
       const handle=creatorHandle(body.username);
       if(!handle)return respond(res,400,{error:'Enter a valid TikTok creator username'});
@@ -291,7 +240,7 @@ export async function startApp(options:AppOptions={}) {
     let steps=0;
     while(accumulator>=tickDt&&steps++<5){
       // Restored fighters cannot keep defeating bosses while the LIVE feed is offline.
-      if(mode==='simulation'||bridge.state.connection==='connected')game.step(tickDt);
+      if(bridge.state.connection==='connected')game.step(tickDt);
       accumulator-=tickDt;
     }
     if(steps>5)accumulator=0;
@@ -311,8 +260,7 @@ export async function startApp(options:AppOptions={}) {
   } catch(error){clearInterval(tickTimer);clearInterval(snapshotTimer);clearInterval(saveTimer);clearInterval(heartbeat);await vite?.close();throw error;}
   const address=server.address();
   const actualPort=typeof address==='object'&&address?address.port:port;
-  console.info(`Boss Arena ${mode.toUpperCase()} listening on 0.0.0.0:${actualPort}${useVite?' (Vite middleware)':''}`);
-  if(mode==='simulation')console.info('SIMULATION ONLY: synthetic activity is not TikTok data.');
+  console.info(`Boss Arena LIVE listening on 0.0.0.0:${actualPort}${useVite?' (Vite middleware)':''}`);
   if(!adminToken)console.info('LIVE control locked. Set ADMIN_TOKEN (12+ chars) to connect a real creator.');
   async function close() {
     clearInterval(tickTimer);clearInterval(snapshotTimer);clearInterval(saveTimer);clearInterval(heartbeat);

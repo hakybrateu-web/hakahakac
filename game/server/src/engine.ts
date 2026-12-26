@@ -4,7 +4,7 @@ import {
 } from '../../shared/config';
 import type {
   ArenaEffect, ArenaEvent, BossState, EnemyKind, EnemyState, EnemyView,
-  FeedItem, GameSnapshot, Mode, PlayerState, PlayerView, ProjectileState,
+  FeedItem, GameSnapshot, PlayerState, PlayerView, ProjectileState,
   RankEntry, Viewer, WeaponId,
 } from '../../shared/types';
 import { allowedAvatarUrl } from './avatar';
@@ -25,16 +25,14 @@ export interface SavedArena {
   processedEventIds: string[];
 }
 export interface ArenaOptions {
-  mode: Mode;
   random?: () => number;
 }
 
-/** The one authoritative battle simulation. No hit points or upgrades are sent from a browser. */
+/** The one authoritative combat engine. No hit points or upgrades are sent from a browser. */
 export class ArenaGame {
   readonly players = new Map<string, PlayerState>();
   readonly enemies = new Map<string, EnemyState>();
   readonly projectiles: ProjectileState[] = [];
-  readonly mode: Mode;
   boss: BossState;
   creator: string | null = null;
   time = 0;
@@ -51,8 +49,7 @@ export class ArenaGame {
   private transitionUntil = 0;
   private lastBossChargeAt = -Infinity;
 
-  constructor({mode,random=Math.random}: ArenaOptions) {
-    this.mode = mode;
+  constructor({random=Math.random}: ArenaOptions={}) {
     this.random = random;
     this.boss = this.makeBoss(1);
   }
@@ -143,7 +140,7 @@ export class ArenaGame {
       if (this.processed.size > 6000) this.processed.delete(this.processed.keys().next().value!);
     }
     if (event.kind==='member') {
-      this.feed(`${viewer.username} entered the ${this.mode==='simulation'?'test arena':'LIVE'}`, 'muted',`member:${viewer.id}`,25);
+      this.feed(`${viewer.username} entered the LIVE arena`, 'muted',`member:${viewer.id}`,25);
       return true;
     }
     if (event.kind==='chat') {
@@ -463,7 +460,7 @@ export class ArenaGame {
       this.emit({kind:'death',x:enemy.x,y:enemy.y,color:0xff8363});
     }
   }
-  /** Public for deterministic combat tests; only the developer endpoint can force a kill. */
+  /** Credits effective damage from a fighter's projectile (also exercised in deterministic unit tests). */
   damageBoss(amount:number,ownerId:string) {
     if(this.boss.transition || !Number.isFinite(amount) || amount<=0)return 0;
     const actual=Math.min(this.boss.hp,Math.round(amount));
@@ -495,14 +492,6 @@ export class ArenaGame {
       }
     }
     if(survivors)this.feed(`${survivors} surviving fighters · armor and weapons upgraded`,'gold');
-  }
-  /** Accessible only behind DEV_SIMULATION and operator checks in the HTTP layer. */
-  debugDefeatBoss() {
-    if(this.mode!=='simulation')return false;
-    // A developer shortcut is not damage dealt by a fighter, so it must not
-    // fabricate leaderboard points for the first simulated user.
-    this.damageBoss(this.boss.hp,'dev-control');
-    return true;
   }
   private stepProjectiles(dt:number) {
     const keep:ProjectileState[]=[];
@@ -577,7 +566,7 @@ export class ArenaGame {
       hp:Math.round(e.hp),maxHp:e.maxHp,phase:e.phase,
     }));
     return {
-      type:'snapshot',seq:++this.snapshotSerial,serverTime:Date.now(),mode:this.mode,
+      type:'snapshot',seq:++this.snapshotSerial,serverTime:Date.now(),
       boss:{...this.boss,x:round(this.boss.x),y:round(this.boss.y)},players,enemies,
       projectiles:this.projectiles.map(p=>({id:p.id,x:round(p.x),y:round(p.y),owner:p.owner,radius:p.radius,weapon:p.weapon})),
       ranking:this.ranking(),feed:this.feedItems.slice(-5),

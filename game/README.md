@@ -1,6 +1,6 @@
 # BOSS ARENA — TikTok LIVE interactive game
 
-A portrait sci-fi boss arena driven by **real LIVE audience events**, with a separate, clearly marked simulation harness. Phaser 3 renders the arena; a Node 22 server owns combat, TikTok event handling, progression, WebSockets and avatar caching. Browser clients cannot submit damage, gifts or player spawns.
+A portrait sci-fi boss arena driven by **real LIVE audience events**. Phaser 3 renders the arena; a Node 22 server owns combat, TikTok event handling, progression, WebSockets and avatar caching. Browser clients cannot submit damage, gifts or player spawns. There is no selectable test mode or browser event-injection control.
 
 > **Live compatibility notice:** TikTok-Live-Connector 2.6.0 is unofficial, uses a third-party WebSocket signing service, and explicitly warns that it is not a production-ready API. This game uses its username-based connection with **no paid API key**. TikTok or the signer can change, block or rate-limit connections. No genuine LIVE room was accessible in the development sandbox, so actual LIVE delivery and Honor 8X frame rate remain **unverified**. The status UI reports errors rather than displaying a fake connection. The connector's upstream licence has additional Section 7 permissions/exceptions; [asset and dependency credits](ASSET_CREDITS.md) distinguish those from this project's standard AGPL-3.0-only licence.
 
@@ -10,10 +10,10 @@ A portrait sci-fi boss arena driven by **real LIVE audience events**, with a sep
 cd game                    # from the repository root
 npm ci                     # Node 22+; lockfile is included
 npm run verify             # types, 28 automated tests, production build, asset audit
-NODE_ENV=development npm run dev
+npm run dev                # LIVE-only development server; begins idle
 ```
 
-Open `http://localhost:3000` on the same device. `PORT=...` changes the port; the HTTP server binds `0.0.0.0`. `npm run dev` already sets `NODE_ENV=development` internally. By default it starts in **LIVE mode with zero synthetic viewers**. The boss is idle until you connect a creator; the server does not advance an old saved battle while offline.
+Open `http://localhost:3000` on the same device. `PORT=...` changes the port; the HTTP server binds `0.0.0.0`. `npm run dev` sets `NODE_ENV=development` internally. It always starts on an **empty LIVE standby screen**: the boss is idle until an operator connects a broadcasting creator, and a saved battle does not advance while offline. No audience activity is generated at startup.
 
 ### Live connection
 
@@ -34,13 +34,9 @@ In Termux on Android: install Node.js and Git using Termux's package manager, cl
 
 To force Canvas rendering on an unstable WebGL browser, append `?renderer=canvas`. Phaser AUTO chooses Canvas when WebGL is unavailable. Tap the speaker to unlock sound (mobile autoplay rules); music and effects sliders are independent.
 
-## Separate developer simulation (never LIVE input)
+## Offline verification (no in-game test controls)
 
-```sh
-DEV_SIMULATION=1 DEV_OPEN_CONTROLS=1 npm run dev
-```
-
-This boots five **SIM**-prefixed synthetic pilots and enables the amber **DEV TOOLS** drawer. It can inject joins, batched likes, follows, gifts, comments and a test boss defeat. It never contacts TikTok. The browser is always labeled **SIMULATION**. `DEV_OPEN_CONTROLS=1` permits unauthenticated test controls; use it only on a trusted/local preview. Omit that flag and supply `ADMIN_TOKEN` to restrict test controls. Live mode returns 404 for all `/api/dev/*` routes and cannot use the simulation API. Simulation saves to `data/simulation.json`, completely separate from creators' progression.
+`npm test` checks combat and LIVE event parsing with deterministic unit fixtures and an injected mock connector **inside the Node test runner**, without contacting TikTok. These fixtures never reach the running game. The shipped server has no synthetic-pilot seeding or event/defeat injection API; unsupported API routes return 404. A connected LIVE creator is required for gameplay on the real server.
 
 ## Actual rules
 
@@ -53,7 +49,7 @@ This boots five **SIM**-prefixed synthetic pilots and enables the amber **DEV TO
 | MEMBER / CHAT | Activity feed, never implicit fighter spawn. |
 | Boss defeated | Hit damage is capped at remaining HP; rank reflects only real damage to enemies/bosses. Surviving fighters earn permanent armor and full repair; all participants level up and unlock the next weapon tier. After 3.5 s, the next boss and an enemy wave arrive. Levels continue beyond six. |
 
-Six boss art/attack/movement families (later levels cycle upgraded variants), six enemy types with melee/ranged/strafe AI, finite projectiles with real collision/damage, deaths and timed redeploys, top-five ranking, hit/death/upgrade effects and CC0 sound/music are included. `bossStats()` scales HP sublinearly with active party size. Combat is a 30 Hz fixed simulation; WebSocket snapshots broadcast at 12 Hz and Phaser interpolates to display refresh rate. Budgets: 28 active enemies, 280 projectiles, 72 rendered fighters (additional participants stay in the server simulation/records), 36 pooled spark effects, 85 decoded 64×64 portrait textures, 5 simultaneous SFX.
+Six boss art/attack/movement families (later levels cycle upgraded variants), six enemy types with melee/ranged/strafe AI, finite projectiles with real collision/damage, deaths and timed redeploys, top-five ranking, hit/death/upgrade effects and CC0 sound/music are included. `bossStats()` scales HP sublinearly with active party size. Combat advances in 30 Hz fixed timesteps **only while the LIVE connector is connected**; WebSocket snapshots broadcast at 12 Hz and Phaser interpolates to display refresh rate. Budgets: 28 active enemies, 280 projectiles, 72 rendered fighters (additional participants remain in server-side combat/records), 36 pooled spark effects, 85 decoded 64×64 portrait textures, 5 simultaneous SFX.
 
 ## Repository layout
 
@@ -64,7 +60,7 @@ game/
   server/src/          authoritative engine, LIVE bridge, normalizer, avatar proxy, HTTP/WS
   shared/              typed protocol and tuneable balance
   scripts/             art rebuild and import/asset audit
-  tests/               simulation, v2.6 payload fixtures, reconnect, HTTP/WS/security
+  tests/               combat, v2.6 payload fixtures, mock connector, HTTP/WS/security
   docs/                plan, QA and limitations
   ASSET_CREDITS.md      per-file provenance and licences
   LICENSE               AGPL-3.0-only (connector-compatible)

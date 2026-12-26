@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { SavedArena } from './engine';
 
-/** Atomic JSON checkpoint; never writes during a simulation tick. */
+/** Atomic JSON checkpoint; never writes in the middle of a combat step. */
 export class ArenaStore {
   private pending:Promise<void>=Promise.resolve();
   constructor(private readonly path:string){}

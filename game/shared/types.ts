@@ -1,11 +1,10 @@
-export type Mode = 'live' | 'simulation';
 export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'offline' | 'disconnected' | 'error';
 export type WeaponId = 'pistol' | 'rifle' | 'pulse' | 'plasma' | 'cannon' | 'legendary';
 export type EnemyKind = 'scout' | 'brute' | 'ranger' | 'drone' | 'elite' | 'minion';
 export type EffectKind = 'shot' | 'impact' | 'death' | 'spawn' | 'upgrade' | 'follow' | 'gift' | 'bossDeath' | 'bossSpawn' | 'warning' | 'heal';
 
 export interface Viewer {
-  /** Stable TikTok numeric user ID; simulation IDs are prefixed with sim-. */
+  /** Stable numeric TikTok user ID from the server-side LIVE connector. */
   id: string;
   username: string;
   displayName: string;
@@ -64,13 +63,13 @@ export interface ArenaEffect {
   color?: number; size?: number;
 }
 export interface PublicStatus {
-  mode: Mode; connection: ConnectionState; creator: string | null;
+  connection: ConnectionState; creator: string | null;
   roomId: string | null; detail: string; bossLevel: number;
   players: number; viewers: number | null; uptimeSeconds: number;
   operatorRequired: boolean;
 }
 export interface GameSnapshot {
-  type: 'snapshot'; seq: number; serverTime: number; mode: Mode;
+  type: 'snapshot'; seq: number; serverTime: number;
   boss: BossState; players: PlayerView[]; enemies: EnemyView[];
   projectiles: Pick<ProjectileState, 'id' | 'x' | 'y' | 'owner' | 'radius' | 'weapon'>[];
   ranking: RankEntry[]; feed: FeedItem[];

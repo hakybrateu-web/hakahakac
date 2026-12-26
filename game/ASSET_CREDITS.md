@@ -1,6 +1,6 @@
 # Boss Arena asset provenance
 
-Every shipped game asset is a real local file. The attached TikTok screenshot is **reference only** and is **not** included in the build. No TikTok logos, portraits, usernames, or copyrighted game characters are preloaded as game content. Actual portrait files are requested from the LIVE payload at runtime and cached by the restricted image proxy; simulated users use the explicitly non-photographic helmet silhouette.
+Every shipped game asset is a real local file. The attached TikTok screenshot is **reference only** and is **not** included in the build. No TikTok logos, portraits, usernames, or copyrighted game characters are preloaded as game content. Actual portrait URLs are received from LIVE payloads at runtime and cached by the restricted image proxy; unavailable or unapproved portraits use the explicitly non-photographic helmet silhouette.
 
 ## Original Boss Arena artwork
 

@@ -1,10 +1,10 @@
 # Boss Arena — development plan (2026-12-26)
 
-> Historical planning record: the initial baseline below predates the owner's follow-up request to remove the unrelated website. The restaurant archive and Next starter were subsequently deleted, leaving only the standalone `game/` project and its root README.
+> Historical planning record: the initial baseline below predates follow-up requests. The restaurant archive and Next starter were subsequently deleted, leaving only the standalone `game/` project and its root README. The game now has one LIVE-only runtime path; offline tests inject events through mock connectors.
 
 ## Baseline inspection (before game changes)
 
-- Branch: `arena/c549126a-hakahakac`, base `12ca2ae`. Repository contains an unextracted BEKO restaurant-site ZIP, deployment notes, and a Next starter manifest/config but **no extracted app source and no game**. The original tracked files will be preserved; the new game lives in `game/` so the unrelated archive/starter are not destroyed.
+- Branch: `arena/c549126a-hakahakac`, base `12ca2ae`. Repository contains an unextracted BEKO restaurant-site ZIP, deployment notes, and a Next starter manifest/config but **no extracted app source and no game**. The new game was built in `game/`; the unrelated archive/starter were later removed at the owner's request.
 - Reference: vertical stream frame, gunmetal/cyan lit deck, red mechanical boss in upper arena, portrait-linked players below, five compact top damage cards, bottom live feed. Build a responsive 540×960 logical frame and maintain game visibility beneath HUD.
 
 ## Research decisions
@@ -21,15 +21,15 @@ Connector v2.6 documentation consulted from its repository: `like.count` is a ba
 
 ## Architecture and milestones
 
-1. **Foundation / configuration:** Standalone `game/` package+lock, shared typed protocol, versioned config, dev proxy, docs, scripts. Production Node serves built client, owns TikTok connector and sockets. Test mode **explicitly enabled** with `DEV_SIMULATION=1`; never inject synthetic events in live mode.
+1. **Foundation / configuration:** Standalone `game/` package+lock, shared typed protocol, versioned config, dev proxy, docs, scripts. Production Node serves built client, owns TikTok connector and sockets. Offline tests use only injected mock connectors and engine instances; the running game accepts no test-event input.
 2. **Art & mobile presentation:** Original lit-deck background plus rasterized authored SVG player/enemy/boss variants, locally stored CC0 sounds/music, portrait HUD, readable ranking/activity, sound settings and mobile-safe layout. Profile photo fallback is a clearly non-photo frame, not a fabricated identity.
-3. **Authoritative gameplay:** Fixed timestep simulation server: per-ID player records, auto targeting/movement, finite projectiles/collisions, enemy AI variants, boss attacks/phase/death/next-level scaling, real HP/damage/kills/deaths, ranked damage; frontend only renders server snapshots, effects and notifications.
+3. **Authoritative gameplay:** Fixed-timestep combat server: per-ID player records, auto targeting/movement, finite projectiles/collisions, enemy AI variants, boss attacks/phase/death/next-level scaling, real HP/damage/kills/deaths, ranked damage; frontend only renders server snapshots, effects and notifications.
 4. **LIVE integration/progression:** Creator config UI + server-only connector, status/errors/backoff; normalize distinct LIKE/FOLLOW/GIFT/MEMBER/CHAT; stable IDs, rate limits/dedup, cumulative streak delta, configurable like/follow/gift rewards, persistence; join/chat never silently become likes.
-5. **Verification/packaging:** Unit, connector-payload, simulation, integration and HTTP/socket tests; `npm ci`, typecheck, production Vite build, asset-path audit, fresh-server smoke, ZIP from actual project sources. Document LIVE and Android hardware limitations if unavailable.
+5. **Verification/packaging:** Unit, connector-payload, deterministic engine, integration and HTTP/socket tests; `npm ci`, typecheck, production Vite build, asset-path audit, fresh-server smoke, ZIP from actual project sources. Document LIVE and Android hardware limitations if unavailable.
 
 ## Safety/operational limits
 
-- Never pretend simulated inputs came from TikTok. Live mode starts empty; dev mode is labeled and opt-in. Creator controls require a local or configured admin token; public viewers must not control the LIVE connection or simulations.
+- The LIVE runtime starts empty and only the connector may forward audience events to combat. Offline test fixtures never enter the deployed server. Creator controls require a configured admin token; public viewers cannot control the LIVE connection or combat.
 - Check and bound incoming event fields, avatar URLs, WebSocket clients, concurrent projectiles, effect count, snapshot frequency, and player rendering. Maintain one record per stable TikTok user ID.
 - No TikTok authentication secrets in browser. A username-only connection may fail due to upstream changes/signing/region/rate limits; handle this without switching to paid services.
 - No actual LIVE room, Android Honor 8X, or CDN avatar fetch is available in the sandbox. Automated local connector-payload tests will be reported separately from genuine network integration/hardware testing.
