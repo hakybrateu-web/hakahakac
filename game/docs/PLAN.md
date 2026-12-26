@@ -1,5 +1,7 @@
 # Boss Arena — development plan (2026-12-26)
 
+> Historical planning record: the initial baseline below predates the owner's follow-up request to remove the unrelated website. The restaurant archive and Next starter were subsequently deleted, leaving only the standalone `game/` project and its root README.
+
 ## Baseline inspection (before game changes)
 
 - Branch: `arena/c549126a-hakahakac`, base `12ca2ae`. Repository contains an unextracted BEKO restaurant-site ZIP, deployment notes, and a Next starter manifest/config but **no extracted app source and no game**. The original tracked files will be preserved; the new game lives in `game/` so the unrelated archive/starter are not destroyed.

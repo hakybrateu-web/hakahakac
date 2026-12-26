@@ -70,11 +70,11 @@ game/
   LICENSE               AGPL-3.0-only (connector-compatible)
 ```
 
-The root repository also contains the pre-existing, unrelated BEKO restaurant ZIP/Next starter. It was not deleted or mistaken for a game. The new project is self-contained in `game/` and has its own package lockfile. **Run commands inside `game/`**: the unrelated root Next starter's package scripts were deliberately left unchanged.
+This repository now contains only Boss Arena: the self-contained `game/` project and a short game-only README at the root. The game has its own package lockfile. **Run npm commands inside `game/`.**
 
 ## Downloadable repository ZIP
 
-The supplied `game/releases/hakahakac-boss-arena-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It includes this game, its source art, lockfile, tests, docs and the preserved root files; it intentionally excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
+The supplied `game/releases/hakahakac-boss-arena-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It contains only the game project, its source art, lockfile, tests, docs and the game-only root README. The old website archive and starter files are not included. It also excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
 
 ```sh
 mkdir -p game/releases
