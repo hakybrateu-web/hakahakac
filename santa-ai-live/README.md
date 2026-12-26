@@ -189,7 +189,7 @@ santa-ai-live/
 ├── CHANGELOG.md       1.1.0 changes
 ├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (85 tests)
+├── tests/             node:test suites (87 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

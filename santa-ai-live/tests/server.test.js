@@ -90,6 +90,20 @@ test('the TTS audio is served under both addresses, with a real body', async () 
   }
 });
 
+test('the one-tap voice test endpoint reports a real line or an honest no', async () => {
+  const res = await api('/api/voice-test');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(typeof body.voice, 'boolean');
+  if (body.voice) {
+    assert.match(body.url, /^\/tts\/[a-f0-9]{20}\.mp3$/);
+    assert.match(body.altUrl, /^\/api\/audio\?id=[a-f0-9]{20}$/);
+  } else {
+    assert.ok(body.tts, 'a no must still explain the engine state');
+  }
+});
+
 test('with no ADMIN_TOKEN configured the operator API is open (no password)', async () => {
   const { config } = await import('../server/config.js');
   assert.equal(config.adminToken, '', 'the test run must not have a password configured');

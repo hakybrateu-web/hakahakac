@@ -20,12 +20,12 @@ that renders the same scene graph to PNG (`docs/renders/*.png`). Those previews
 ignore textures, shadows and tone mapping; they prove composition and silhouette,
 not final lighting.
 
-## 2. Automated test suite — 85 tests, all passing
+## 2. Automated test suite — 87 tests, all passing
 
 ```bash
 npm test
-# tests 85
-# pass 85
+# tests 87
+# pass 87
 # fail 0
 # duration_ms 6379
 ```
@@ -41,8 +41,8 @@ Raw output: [`docs/test-run.txt`](test-run.txt).
 | `tests/tiktok.test.js` | 8 | Real payload mapping (chat/gift/member/social/follow/share/like/roomUser/streamEnd); profile-picture shapes; username parsing; connect → connected → disconnect; reconnect after a drop; friendly offline error; v2.6 session/signing options; invalid username never hits the network |
 | `tests/lipsync.test.js` | 6 | The 1 MB viseme model parses (16 kHz, 80 mels, 22 classes); detector emits ordered viseme events from synthetic audio; text timeline ordering and rate scaling; coarticulation weights bounded; Oculus → rig mapping |
 | `tests/llm.test.js` | 5 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies |
-| `tests/server.test.js` | 9 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`, public `/api/tts-status`; TTS audio served with a real body and Content-Length under `/tts/<hash>.mp3` and `/api/audio` (404 for junk); unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
-| `tests/ui.test.js` | 7 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display`; the stage exposes the operator panel and a sound test; the `?diag=1` sound self-test covers decode, media element, device voice and the server probe; the stage exposes a password-free TikTok connect sheet |
+| `tests/server.test.js` | 10 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`, public `/api/tts-status`; TTS audio served with a real body and Content-Length under `/tts/<hash>.mp3` and `/api/audio` (404 for junk); the one-tap voice test answers with a real line or an honest no; unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
+| `tests/ui.test.js` | 8 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display`; the stage exposes the operator panel and a sound test; the `?diag=1` sound self-test covers decode, media element, device voice and the server probe; the stage exposes a password-free TikTok connect sheet; the operator panel always offers a way back to Santa, and TEST uses the server voice |
 | `tests/music.test.js` | 7 | Bell frequencies follow equal temperament from C5; chords wrap the four-chord progression; the melody wraps and never repeats the same step; bell scheduling is ordered, gap-correct and bounded; the ambience stays inert until a gesture unlocks it; event cues are short, ascending, quiet and silent before the audio context exists |
 | `tests/stage.test.js` | 7 | Rig exposes jaw/eyes/lids/brows/arms; Santa 35,736 triangles and workshop 27,212 (full scene ~63 k); exactly one shadow-casting light; camera framing at 9:16, 3:4, 16:9 keeps Santa fully in frame; jaw, blink and gestures move the rig; reduced motion stays finite; a NaN mouth value can never freeze or warp the face |
 
@@ -147,7 +147,7 @@ Run these in order on a phone and a laptop. Each line is an observable result.
 
 ```bash
 npm ci
-npm test                 # 85 tests, ~7 s
+npm test                 # 87 tests, ~7 s
 npm run build            # must finish with "built in ..."
 npm run preview          # optional: regenerate docs/renders/*.png
 npm start                # smoke: /health, /api/state, /admin

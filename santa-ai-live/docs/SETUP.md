@@ -33,6 +33,8 @@ Open:
 - voice diagnostics (no secrets) — `http://localhost:3000/api/tts-status`, add
   `?probe=1` to force a real synthesis and see whether the Edge voice works from
   this host (the answer to “why is Santa silent?”)
+- one-tap voice check for the TEST button — `http://localhost:3000/api/voice-test`
+  (synthesises a real line and returns the two audio URLs)
 - on-screen sound self-test (also lists both audio URLs and the 403 case) — `http://localhost:3000/?diag=1` (AudioContext,
   server MP3 decode, media element, device voice, one Santa line)
 
@@ -116,7 +118,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 85 automated tests (`node:test`) |
+| `npm test` | 87 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |

@@ -62,19 +62,38 @@ const ui = createUi({
     lastLikeCue = now;
     music.sfx('like');
   },
-  // The operator (or a viewer who cannot hear anything) gets an immediate,
-  // guaranteed-noise check: a bell chime plus one spoken line.
-  onSoundTest: () => {
+  // TEST must prove the real path: ask the server for a genuine Santa line and
+  // play that, instead of relying on the phone's speech engine (which can be
+  // absent - and used to leave Santa miming at a silent device).
+  onSoundTest: async () => {
     voice.unlock().catch(() => {});
-    music
-      .start()
-      .then(() => {
-        music.setVolume(settings.volume * 0.6);
-        music.chime();
-      })
-      .catch(() => {});
-    voice.speak({ id: -1, text: 'Ho ho ho! If you can hear this, the sound is working.', audioUrl: null, estimatedMs: 2800 });
-    ui.toast('Testing sound: chime + one spoken line.', 2600);
+    try {
+      await music.start();
+      music.setVolume(settings.volume * 0.6);
+      music.chime();
+    } catch {
+      /* no chime, the line below is the real test */
+    }
+    ui.toast('Testing Santa\'s voice…', 2400);
+    try {
+      const res = await fetch('/api/voice-test', { cache: 'no-store' });
+      const data = await res.json();
+      if (data.voice && data.url) {
+        voice.speak({
+          id: -2,
+          text: 'Ho ho ho! Testing, one, two, three.',
+          audioUrl: data.url,
+          audioAlt: data.altUrl,
+          estimatedMs: data.estimateMs || 2600,
+        });
+        return;
+      }
+    } catch (err) {
+      console.warn('[stage] voice test request failed', err);
+    }
+    // No server voice on this host: fall back to the device voice, and say so.
+    voice.speak({ id: -1, text: 'Ho ho ho! Testing, one, two, three.', audioUrl: null, estimatedMs: 2800 });
+    ui.toast('No server voice here — trying the device voice.', 3200);
   },
 });
 
@@ -158,7 +177,7 @@ const voice = new VoicePlayer({
     const key = 'ack:' + msg.id;
     if (acked.has(key)) return;
     acked.add(key);
-    socket?.send({ t: engine === 'cancelled' ? 'speech-failed' : 'speech-end', id: msg.id });
+    if (Number(msg.id) > 0) socket?.send({ t: engine === 'cancelled' ? 'speech-failed' : 'speech-end', id: msg.id });
     clearTimeout(ackTimers.get(key));
     ackTimers.delete(key);
     setTimeout(() => acked.delete(key), 8000);

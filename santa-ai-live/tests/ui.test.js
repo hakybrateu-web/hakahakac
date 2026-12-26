@@ -77,3 +77,12 @@ test('the stage can connect TikTok without a password', () => {
   const main = read('src/main.js');
   assert.match(main, /t: 'connect'/, 'the stage must send the connect frame');
 });
+
+test('the operator panel can always get back to Santa', () => {
+  const html = read('admin.html');
+  const back = [...html.matchAll(/href="\/" [^>]*>← Back to Santa|class="back-btn"[^>]*href="\/"|href="\/" class="back-btn"/g)].length;
+  assert.ok(back >= 2, 'the panel needs a back link at the top and the bottom');
+  assert.match(html, /id="backToStage"/);
+  const stageTest = read('src/main.js');
+  assert.match(stageTest, /api\/voice-test/, 'TEST must use the real server voice');
+});
