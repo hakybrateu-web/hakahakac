@@ -17,6 +17,13 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* The `hidden` attribute must win over any class that sets `display`.
+   Without this the fatal overlay (display: grid) covered the stage on every
+   device and told people their phone had no WebGL when the game was running. */
+[hidden] {
+  display: none !important;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -781,6 +788,12 @@ body {
 .fatal p {
   color: rgba(250, 233, 211, 0.75);
   font-size: 13.5px;
+}
+
+.fatal .start-btn {
+  margin-top: 14px;
+  width: auto;
+  min-width: 190px;
 }
 
 /* test mode watermark */

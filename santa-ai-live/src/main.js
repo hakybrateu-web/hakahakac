@@ -66,6 +66,19 @@ const acked = new Set();
 const ackTimers = new Map();
 
 // ---------------------------------------------------------------- 3D stage
+// three.js r188 draws with WebGL 2 only, so report the real capability instead
+// of blaming "WebGL" in general when the context cannot be created.
+function webglSupport() {
+  try {
+    const probe = document.createElement('canvas');
+    if (probe.getContext('webgl2')) return 'webgl2';
+    if (probe.getContext('webgl') || probe.getContext('experimental-webgl')) return 'webgl1';
+  } catch {
+    /* blocked by the browser */
+  }
+  return 'none';
+}
+
 try {
   stage = createStage(document.getElementById('stage'), {
     quality,
@@ -74,8 +87,18 @@ try {
   animator = stage.animator;
 } catch (err) {
   console.error(err);
-  ui.showFatal('WebGL could not start on this browser. Try Chrome on Android, and close other heavy tabs.');
+  const support = webglSupport();
+  const detail = err && err.message ? ` (${String(err.message).slice(0, 120)})` : '';
+  ui.showFatal(
+    support === 'none'
+      ? 'This browser reports no WebGL at all. Open the page in Chrome or Firefox, then reload.'
+      : support === 'webgl1'
+        ? 'This browser only offers WebGL 1, and the stage needs WebGL 2. Update the browser or try Chrome.'
+        : `The graphics context was created but the scene failed to build${detail}. Reload to try again.`,
+  );
 }
+
+document.getElementById('fatalRetry')?.addEventListener('click', () => window.location.reload());
 
 document.getElementById('stage')?.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
