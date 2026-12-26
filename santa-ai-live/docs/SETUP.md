@@ -66,7 +66,8 @@ a working default; the game starts with no `.env` at all.
 | `HOST` | `0.0.0.0` | Bind address |
 | `ADMIN_TOKEN` | empty (open) | Optional admin password. Empty = panel and TikTok connect are open |
 | `TIKTOK_USERNAME` | empty | Prefill / auto-connect username |
-| `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot |
+| `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot to `TIKTOK_USERNAME` |
+| `TIKTOK_RESUME` | `1` | Reconnect the last LIVE after a restart/deploy (saved session younger than 6 h). An explicit Disconnect forgets it |
 | `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for flows that need a signed-in session |
 | `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
 | `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
@@ -120,7 +121,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 100 automated tests (`node:test`) |
+| `npm test` | 102 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |

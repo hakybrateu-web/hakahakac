@@ -70,6 +70,7 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     fatalText: $('fatalText'),
   };
   let lastFeedId = 0;
+  let hintedConnector = 'connected';
   let toastTimer = null;
   let captionTimer = null;
   let testBadge = null;
@@ -350,6 +351,20 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     setTest(!!state.test);
     const last = [...(state.feed || [])].reverse().find((f) => f.text);
     if (last?.text) setTicker(last.kind === 'santa' ? `Santa: ${last.text}` : last.text);
+    // If TikTok is not connected nothing can arrive, and "Santa ignores me" looks
+    // exactly like a bug. Say it once, in the footer, next to the TikTok button.
+    const connector = st.connector || 'offline';
+    if (connector === 'connected') hintedConnector = 'connected';
+    else if (connector !== hintedConnector) {
+      hintedConnector = connector;
+      setTicker(
+        connector === 'connecting'
+          ? 'Connecting to TikTok…'
+          : connector === 'error'
+            ? st.message || 'TikTok connection failed — tap TikTok to try again.'
+            : 'TikTok is not connected — tap TikTok so Santa can read the comments.',
+      );
+    }
   }
 
   function diag(text) {
