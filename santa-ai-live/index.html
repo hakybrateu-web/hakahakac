@@ -23,6 +23,7 @@
           <span class="dot" aria-hidden="true"></span>
           <span id="statusText">Not connected</span>
         </div>
+        <a class="admin-link" id="adminLink" href="/admin" aria-label="Operator panel: connect TikTok" title="Operator panel: connect TikTok">⚙</a>
       </header>
 
       <div class="viewer-strip" id="viewerStrip" aria-label="Viewers in the workshop"></div>
@@ -45,6 +46,7 @@
 
       <footer class="footer">
         <div class="ticker" id="ticker">Welcome to the North Pole workshop. Tap “Enter the workshop” to hear Santa.</div>
+        <button class="ghost-btn ghost-btn--text" id="soundTestBtn" type="button" aria-label="Test sound">TEST</button>
         <button class="ghost-btn" id="muteBtn" type="button" aria-label="Toggle sound">🔊</button>
       </footer>
 
@@ -54,7 +56,8 @@
           <h1>SANTA <em>AI</em> LIVE</h1>
           <p class="start-sub">Santa's Christmas workshop. He sees your comments, hears your gifts, and talks back.</p>
           <button class="start-btn" id="startBtn" type="button">Enter the workshop</button>
-          <p class="start-note" id="startNote">Tap once so your phone allows Santa's voice.</p>
+          <p class="start-note" id="startNote">Tap once so your phone allows Santa's voice and the workshop music.</p>
+          <a class="start-admin" id="startAdminLink" href="/admin">Operator panel — connect TikTok</a>
           <p class="start-small" id="startDiag"></p>
         </div>
       </div>

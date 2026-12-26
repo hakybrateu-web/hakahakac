@@ -37,7 +37,9 @@ npm start              # http://0.0.0.0:3000
 ```
 
 1. Open `http://<server-ip>:3000/` — on Android Chrome (Honor 8X class), portrait.
-2. Open `http://<server-ip>:3000/admin` — the operator panel.
+2. Open `http://<server-ip>:3000/admin` — the operator panel. On the stage you can
+   reach it from the **⚙** button in the top bar or the **“Operator panel — connect
+   TikTok”** link on the splash card, so the TikTok connection is never hidden.
 3. The admin token is printed on start and stored in `data/admin-token.txt`.
    Paste it into the panel and press **Unlock**.
 4. Type your TikTok username, press **Connect**, and go LIVE on TikTok from the
@@ -93,8 +95,12 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   viseme network (22 visemes, 1 MB, 13× faster than realtime on this CPU), blended
   with a spectral amplitude fallback for weak phones. For `speechSynthesis`, a
   phoneme timeline corrected by the engine's word-boundary events drives the mouth.
-- Mouth, jaw, tongue, brows, blink, head gaze, breathing, gestures and mood are
-  animated from the same signal; nothing is a pre-baked open-mouth texture.
+- Workshop ambience (`src/music.js`): a synthesised Christmas pad, a slow bell
+  melody and fireplace crackle built with WebAudio — no audio files, no licences.
+  It ducks under Santa's voice, follows the mute button, and stops when the tab is
+  hidden.
+- A **TEST** button in the footer plays a chime and one spoken line, so “no sound”
+  can be diagnosed in one tap (device volume vs. voice engine).
 
 **3D stage** (`src/scene.js`, `src/santa/*`)
 - Santa: coat, fur, beard with scalloped curls, glasses, eyes with lids, jaw,
@@ -109,7 +115,8 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
 - Full-screen 9:16, safe-area aware, no black bars.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
-  join cards, gift bursts, Santa captions, live chat with TEST badges, ticker, mute.
+  join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
+  mute and sound test, plus a visible operator entry for TikTok.
 - Tap-to-start gate satisfies Android's audio autoplay rules.
 
 **Admin panel** (`admin.html`, `src/admin.js`)
@@ -159,7 +166,7 @@ santa-ai-live/
 │   └── admin.js       operator panel
 ├── public/assets/     viseme model + license, reference photo
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (69 tests)
+├── tests/             node:test suites (75 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

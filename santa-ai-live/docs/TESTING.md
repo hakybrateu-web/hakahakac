@@ -20,12 +20,12 @@ that renders the same scene graph to PNG (`docs/renders/*.png`). Those previews
 ignore textures, shadows and tone mapping; they prove composition and silhouette,
 not final lighting.
 
-## 2. Automated test suite — 69 tests, all passing
+## 2. Automated test suite — 75 tests, all passing
 
 ```bash
 npm test
-# tests 69
-# pass 69
+# tests 75
+# pass 75
 # fail 0
 # duration_ms 6379
 ```
@@ -41,7 +41,8 @@ Raw output: [`docs/test-run.txt`](test-run.txt).
 | `tests/lipsync.test.js` | 6 | The 1 MB viseme model parses (16 kHz, 80 mels, 22 classes); detector emits ordered viseme events from synthetic audio; text timeline ordering and rate scaling; coarticulation weights bounded; Oculus → rig mapping |
 | `tests/llm.test.js` | 5 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies |
 | `tests/server.test.js` | 7 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`; unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
-| `tests/ui.test.js` | 4 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display` |
+| `tests/ui.test.js` | 5 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display`; the stage exposes the operator panel and a sound test |
+| `tests/music.test.js` | 5 | Bell frequencies follow equal temperament from C5; chords wrap the four-chord progression; the melody wraps and never repeats the same step; bell scheduling is ordered, gap-correct and bounded; the ambience stays inert until a gesture unlocks it |
 | `tests/stage.test.js` | 6 | Rig exposes jaw/eyes/lids/brows/arms; Santa 35,736 triangles and workshop 27,212 (full scene ~63 k); exactly one shadow-casting light; camera framing at 9:16, 3:4, 16:9 keeps Santa fully in frame; jaw, blink and gestures move the rig; reduced motion stays finite |
 
 ```
@@ -145,7 +146,7 @@ Run these in order on a phone and a laptop. Each line is an observable result.
 
 ```bash
 npm ci
-npm test                 # 69 tests, ~6.5 s
+npm test                 # 75 tests, ~7 s
 npm run build            # must finish with "built in ..."
 npm run preview          # optional: regenerate docs/renders/*.png
 npm start                # smoke: /health, /api/state, /admin

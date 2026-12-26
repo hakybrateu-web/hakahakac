@@ -138,8 +138,11 @@ same Caddy/Nginx proxy.
    himself — the connector only reads the chat, it does not publish video).
 2. On the viewer phone, open the HTTPS URL in Chrome, portrait, and add it to the
    home screen if you want a full-screen kiosk feel.
-3. Operator: open `/admin` on a laptop, log in, connect the username, set AI/voice
-   on, choose a device voice if you prefer it, and keep the event log visible.
+3. Operator: open `/admin` (the stage's **⚙** button and the splash card both link
+   to it), log in, connect the username, set AI/voice on, choose a device voice if
+   you prefer it, and keep the event log visible. On a hosted instance the token is
+   in the host's log — e.g. **Render → service → Logs**, line `admin token: …` — and
+   it changes whenever the container restarts.
 4. Emergency stop is always one tap away; **Clear memory** resets the session.
 
 ### OBS / second screen
