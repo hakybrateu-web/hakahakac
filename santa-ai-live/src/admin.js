@@ -1,0 +1,272 @@
+// Operator panel: connects to the same server the stage does, but every action
+// goes through the token-protected API. Nothing here is a placebo button.
+import './admin.css';
+import { createSocket, api } from './net.js';
+
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem('santa-admin-token') || '';
+let state = null;
+const logSeen = new Set();
+
+// ------------------------------------------------------------------ auth
+function showDash() {
+  $('login').hidden = true;
+  $('dash').hidden = false;
+  connectSocket();
+  loadLog();
+}
+
+async function login(value) {
+  $('loginErr').textContent = '';
+  try {
+    await api('/api/admin/login', { method: 'POST', body: { token: value } });
+    token = value;
+    localStorage.setItem('santa-admin-token', token);
+    showDash();
+    return true;
+  } catch (err) {
+    $('loginErr').textContent = err.message === 'unauthorized' ? 'That token is not right.' : err.message;
+    localStorage.removeItem('santa-admin-token');
+    return false;
+  }
+}
+
+$('loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  login($('token').value.trim());
+});
+
+if (token) login(token);
+
+// ----------------------------------------------------------------- data feed
+let socket = null;
+function connectSocket() {
+  if (socket) return;
+  socket = createSocket({
+    onOpen: () => socket.send({ t: 'hello', role: 'admin', token }),
+    onMessage: (msg) => {
+      if (msg.t === 'state') {
+        state = msg.data;
+        renderState();
+      } else if (msg.t === 'log') {
+        addLog(msg.data);
+      } else if (msg.t === 'error') {
+        addLog({ level: 'error', scope: 'panel', message: msg.data?.message || 'error', ts: Date.now() });
+      }
+    },
+    onStatus: (s, delay) => {
+      if (s === 'retrying') addLog({ level: 'warn', scope: 'panel', message: `Live feed dropped, retrying in ${Math.round((delay || 1000) / 1000)}s`, ts: Date.now() });
+    },
+  });
+  socket.connect();
+}
+
+async function loadLog() {
+  try {
+    const data = await api('/api/log', { token, method: 'GET' });
+    (data.entries || []).forEach(addLog);
+  } catch {
+    /* the socket will stream logs anyway */
+  }
+}
+
+function addLog(entry) {
+  if (!entry || logSeen.has(entry.id)) return;
+  if (entry.id) logSeen.add(entry.id);
+  if (logSeen.size > 400) logSeen.clear();
+  const row = document.createElement('div');
+  row.className = 'l ' + (entry.level === 'warn' || entry.level === 'error' ? entry.level : '');
+  const time = document.createElement('time');
+  time.textContent = new Date(entry.ts || Date.now()).toLocaleTimeString();
+  row.append(time, document.createTextNode(`${entry.scope}: ${entry.message}`));
+  const log = $('log');
+  log.append(row);
+  while (log.children.length > 180) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+
+function renderState() {
+  if (!state) return;
+  const st = state.status || {};
+  const pill = $('connPill');
+  pill.className = 'pill ' + (st.connector === 'connected' ? 'live' : st.connector === 'error' ? 'error' : st.connector === 'connecting' ? 'connecting' : 'offline');
+  pill.textContent = st.connector;
+  $('statusLine').textContent = st.message || 'Not connected.';
+  if (!$('username').value && st.username) $('username').value = st.username;
+
+  const s = state.settings || {};
+  setChecked('aiEnabled', s.aiEnabled);
+  setChecked('voiceEnabled', s.voiceEnabled);
+  setChecked('lipSync', s.lipSync);
+  setRange('volume', s.volume, (v) => `${Math.round(v * 100)}%`);
+  setRange('rate', s.rate, (v) => `${Number(v).toFixed(2)}×`);
+  if (document.activeElement !== $('ttsEngine')) $('ttsEngine').value = s.ttsEngine || 'auto';
+
+  const stats = state.stats || {};
+  const metrics = [
+    ['Viewers now', stats.viewersNow ?? 0],
+    ['Seen', stats.viewersSeen ?? 0],
+    ['Hearts', stats.likes ?? 0],
+    ['Gifts', stats.gifts ?? 0],
+    ['Comments', stats.comments ?? 0],
+    ['Follows', stats.follows ?? 0],
+    ['Santa lines', stats.spoken ?? 0],
+    ['Voice queue', state.queue ?? 0],
+  ];
+  $('metrics').replaceChildren(
+    ...metrics.map(([label, value]) => {
+      const box = document.createElement('div');
+      box.className = 'metric';
+      box.innerHTML = `<b>${value}</b><span>${label}</span>`;
+      return box;
+    }),
+  );
+  const tts = state.tts || {};
+  const llm = state.llm || {};
+  const voiceLine =
+    tts.engine === 'edge'
+      ? `Server voice ready: ${tts.voice}. Lines are cached on disk; the browser voice is the automatic fallback.`
+      : tts.ready
+        ? `Server voice paused after ${tts.failures} failure(s); the device voice is speaking now. It retries automatically.`
+        : 'Server voice is unavailable on this host, so the device voice speaks (Android Chrome / iOS both have good English voices).';
+  const brainLine = llm.enabled
+    ? `Conversation: your local model “${llm.model}” answers unknown questions, filtered before it is spoken.`
+    : 'Conversation: built-in Santa brain (no paid API). Set LLM_ENABLED=1 to add a local model.';
+  $('ttsHint').textContent = `${voiceLine} ${brainLine}`;
+  $('testPanel').hidden = !state.simulation;
+}
+
+function setChecked(id, value) {
+  const el = $(id);
+  if (!el) return;
+  const next = !!value;
+  if (el.checked !== next && document.activeElement !== el) el.checked = next;
+}
+
+function setRange(id, value, format) {
+  const el = $(id);
+  if (!el || value === undefined) return;
+  if (document.activeElement !== el) el.value = value;
+  const label = $(id + 'Val');
+  if (label) label.textContent = format(Number(el.value));
+}
+
+// --------------------------------------------------------------- settings
+function pushSettings(patch) {
+  api('/api/admin/settings', { token, body: patch })
+    .then((data) => {
+      state = { ...state, settings: data.settings };
+      renderState();
+    })
+    .catch((err) => addLog({ level: 'error', scope: 'panel', message: err.message, ts: Date.now() }));
+}
+
+let volumeTimer = null;
+$('volume').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  $('volumeVal').textContent = `${Math.round(v * 100)}%`;
+  clearTimeout(volumeTimer);
+  volumeTimer = setTimeout(() => pushSettings({ volume: v }), 180);
+});
+
+let rateTimer = null;
+$('rate').addEventListener('input', (e) => {
+  const v = Number(e.target.value);
+  $('rateVal').textContent = `${v.toFixed(2)}×`;
+  clearTimeout(rateTimer);
+  rateTimer = setTimeout(() => pushSettings({ rate: v }), 180);
+});
+
+for (const id of ['aiEnabled', 'voiceEnabled', 'lipSync']) {
+  $(id).addEventListener('change', (e) => pushSettings({ [id]: e.target.checked }));
+}
+
+$('ttsEngine').addEventListener('change', (e) => pushSettings({ ttsEngine: e.target.value }));
+$('voiceName').addEventListener('change', (e) => pushSettings({ voiceName: e.target.value }));
+
+function fillVoices() {
+  const select = $('voiceName');
+  const voices = (window.speechSynthesis?.getVoices() || []).filter((v) => /^en/i.test(v.lang));
+  const current = state?.settings?.voiceName || '';
+  select.replaceChildren(new Option('Automatic (best male)', ''), ...voices.map((v) => new Option(`${v.name} — ${v.lang}`, v.name)));
+  select.value = current;
+}
+if (window.speechSynthesis) {
+  window.speechSynthesis.addEventListener('voiceschanged', fillVoices);
+  setTimeout(fillVoices, 300);
+  setTimeout(fillVoices, 1500);
+}
+
+// ----------------------------------------------------------------- actions
+async function act(path, body, okMessage) {
+  try {
+    const data = await api(path, { token, body });
+    if (okMessage) addLog({ level: 'info', scope: 'panel', message: okMessage, ts: Date.now() });
+    return data;
+  } catch (err) {
+    addLog({ level: 'error', scope: 'panel', message: err.message, ts: Date.now() });
+    return null;
+  }
+}
+
+$('connectBtn').addEventListener('click', async () => {
+  const username = $('username').value.trim();
+  if (!username) {
+    addLog({ level: 'warn', scope: 'panel', message: 'Enter the TikTok username whose LIVE you want to read.', ts: Date.now() });
+    return;
+  }
+  $('connectBtn').disabled = true;
+  await act('/api/admin/connect', { username }, `Connecting to @${username}…`);
+  $('connectBtn').disabled = false;
+});
+
+$('disconnectBtn').addEventListener('click', () => act('/api/admin/disconnect', {}, 'Disconnected.'));
+$('stopBtn').addEventListener('click', () => act('/api/admin/stop-speech', {}, 'Emergency stop: speech cleared.'));
+$('memoryBtn').addEventListener('click', () => act('/api/admin/clear-memory', {}, 'Session memory cleared.'));
+$('resyncBtn').addEventListener('click', () => {
+  socket?.send({ t: 'hello', role: 'admin', token });
+  loadLog();
+  addLog({ level: 'info', scope: 'panel', message: 'Resynced.', ts: Date.now() });
+});
+
+$('sayBtn').addEventListener('click', async () => {
+  const text = $('testText').value.trim();
+  if (!text) return;
+  await act('/api/admin/test-say', { text, name: $('testName').value.trim() || 'TestViewer' }, 'Test line sent.');
+  $('testText').value = '';
+});
+$('testText').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('sayBtn').click();
+});
+
+$('commentBtn').addEventListener('click', async () => {
+  const text = $('testComment').value.trim();
+  if (!text) return;
+  await act('/api/admin/test-event', { type: 'chat', text, user: { uniqueId: 'test_' + (($('testName').value || 'viewer').toLowerCase().replace(/\W/g, '')), nickname: $('testName').value || 'TestViewer' } }, 'Test comment sent.');
+  $('testComment').value = '';
+});
+
+$('animRow').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-gesture]');
+  if (!btn) return;
+  act('/api/admin/animation', { gesture: btn.dataset.gesture }, `Animation: ${btn.dataset.gesture}`);
+});
+
+$('testPanel').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-test]');
+  if (!btn) return;
+  const type = btn.dataset.test;
+  const name = $('testName').value.trim() || 'TestViewer';
+  const user = { uniqueId: 'test_' + name.toLowerCase().replace(/\W/g, ''), nickname: name };
+  const body = { type, user };
+  if (type === 'chat') body.text = 'Hello Santa, this is a test comment!';
+  if (type === 'gift') Object.assign(body, { giftName: 'Rose', count: 5, coins: 5 });
+  if (type === 'like') body.count = 10;
+  act('/api/admin/test-event', body, `Test event: ${type}`);
+});
+
+// keep an eye on the connection pill even if no state arrives
+setInterval(() => {
+  if (!socket?.ready) return;
+  socket.send({ t: 'ping' });
+}, 25000);
