@@ -19,9 +19,9 @@
       </header>
 
       <section id="login" class="card login">
-        <h2>Enter the admin token</h2>
-        <p>The token is printed in the server console at startup and stored in <code>data/admin-token.txt</code>.
-          On a hosted instance it is in the host's log, e.g. Render → your service → <strong>Logs</strong>.</p>
+        <h2>Operator password</h2>
+        <p>This server sets <code>ADMIN_TOKEN</code>, so the panel asks for it. With
+          <code>ADMIN_TOKEN</code> empty the panel opens on its own — no password, no file.</p>
         <form id="loginForm">
           <input id="token" type="password" autocomplete="current-password" placeholder="Admin token" required />
           <button type="submit">Sign in</button>
