@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { buildSanta, countTriangles } from '../src/santa/model.js';
 import { SantaAnimator } from '../src/santa/animate.js';
 import { buildWorkshop, stageCamera } from '../src/scene.js';
+import { sanitizeMouth } from '../src/lipsync/mouth.js';
 
 const santa = buildSanta({ detail: 1 });
 
@@ -104,4 +105,18 @@ test('reduced motion still animates the face but calms the body', () => {
   for (let i = 0; i < 90; i++) calm.update(1 / 30, { mouth: { jawOpen: 0.5 }, speaking: true });
   assert.ok(Number.isFinite(calm.pose.headYaw), 'head pose stays finite');
   assert.ok(Number.isFinite(calm.pose.hop), 'body spring stays finite');
+});
+
+test('a broken mouth value can never freeze or warp the face', () => {
+  const bad = sanitizeMouth({ jawOpen: NaN, mouthWide: Infinity, mouthRound: 'x', lipPress: -3, smile: 9, brow: 42 });
+  for (const key of ['jawOpen', 'mouthWide', 'mouthRound', 'lipPress', 'smile']) {
+    assert.ok(Number.isFinite(bad[key]), `${key} must be finite`);
+    assert.ok(bad[key] >= 0 && bad[key] <= 1, `${key} must stay in 0..1`);
+  }
+  assert.ok(bad.brow >= -1 && bad.brow <= 1);
+  const empty = sanitizeMouth(undefined);
+  assert.equal(empty.jawOpen, 0);
+  assert.equal(empty.smile, 0.2);
+  // A healthy value must pass through untouched.
+  assert.equal(sanitizeMouth({ jawOpen: 0.4, smile: 0.3, brow: 0.5 }).jawOpen, 0.4);
 });

@@ -66,3 +66,14 @@ test('the stage ships a sound self-test behind ?diag', () => {
   assert.match(diag, /speechSynthesis/, 'the diagnostic must test the device voice');
   assert.match(diag, /api\/tts-status\?probe=1/, 'the diagnostic must probe the server voice');
 });
+
+test('the stage can connect TikTok without a password', () => {
+  const html = read('index.html');
+  for (const id of ['tiktokBtn', 'tiktokSheet', 'tiktokUser', 'tiktokConnect', 'tiktokDisconnect']) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing ${id}`);
+  }
+  const ui = read('src/ui.js');
+  assert.match(ui, /onTiktokConnect/, 'the connect button must reach the socket');
+  const main = read('src/main.js');
+  assert.match(main, /t: 'connect'/, 'the stage must send the connect frame');
+});

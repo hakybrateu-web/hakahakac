@@ -225,7 +225,8 @@ export class VoicePlayer {
         return { ...mouth, smile: 0.2, brow: 0 };
       },
       get energy() {
-        return Math.min(1, amp.rms * 3);
+        const rms = Number(amp.rms);
+        return Number.isFinite(rms) ? Math.min(1, Math.max(0, rms * 3)) : 0;
       },
       stop() {
         try {
@@ -288,6 +289,7 @@ export class VoicePlayer {
 
   update(dt) {
     const now = performance.now();
+    if (this.current && this.current.error) this.lastError = this.current.error;
     if (this.silentMsg && this.currentMsg === this.silentMsg) {
       if (now >= this.silentUntil) {
         const msg = this.silentMsg;

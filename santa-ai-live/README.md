@@ -37,20 +37,24 @@ npm start              # http://0.0.0.0:3000
 ```
 
 1. Open `http://<server-ip>:3000/` — on Android Chrome (Honor 8X class), portrait.
-2. Open `http://<server-ip>:3000/admin` — the operator panel. On the stage you can
-   reach it from the **⚙** button in the top bar or the **“Operator panel — connect
-   TikTok”** link on the splash card, so the TikTok connection is never hidden.
-3. The admin token is printed on start and stored in `data/admin-token.txt`.
-   Paste it into the panel and press **Unlock**.
-4. Type your TikTok username, press **Connect**, and go LIVE on TikTok from the
-   account you entered (the connector reads the LIVE, it does not publish one).
-5. On the stage, tap **Enter the workshop** once so Android allows audio.
+2. Tap **Enter the workshop** once so Android allows audio.
+3. Tap the **TikTok** button in the top bar, type the username you are live from and
+   press **Connect**. No password, no login: the panel is open by default.
+   (The same controls are in `/admin`, which the **⚙** button opens.)
+4. Start the LIVE from the TikTok app first — the connector reads that LIVE's chat
+   and gifts, it does not publish video.
+
+Anyone who can reach the port can control the show. On a public network, set
+`ADMIN_TOKEN` and the panel asks for that password again — see
+[SECURITY.md](SECURITY.md).
 
 For a real stream, keep `ALLOW_SIMULATION=0` (default). The admin panel's
 “test event” buttons only appear when simulation is explicitly enabled, and every
 simulated event is labelled **TEST** on screen and in the panel.
 
 Full instructions: **[docs/SETUP.md](docs/SETUP.md)** ·
+security: **[SECURITY.md](SECURITY.md)** ·
+changelog: **[CHANGELOG.md](CHANGELOG.md)** ·
 deployment: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** ·
 tests: **[docs/TESTING.md](docs/TESTING.md)**.
 
@@ -129,7 +133,8 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 - Full-screen 9:16, safe-area aware, no black bars.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
   join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
-  mute and sound test, plus a visible operator entry for TikTok.
+  mute and sound test, plus a **TikTok** button that opens a username sheet with
+  Connect / Disconnect and live status — no password required.
 - Tap-to-start gate satisfies Android's audio autoplay rules.
 
 **Admin panel** (`admin.html`, `src/admin.js`)
@@ -165,6 +170,7 @@ santa-ai-live/
 │   ├── tiktok.js      connector lifecycle + payload mapping
 │   ├── tts.js         free Edge voice, cache, circuit breaker
 │   ├── llm.js         optional local OpenAI-compatible model (off by default)
+│   ├── auth.js        open-by-default access rules (optional ADMIN_TOKEN)
 │   ├── config.js      env configuration
 │   └── log.js         ring-buffer logger used by the admin panel
 ├── src/               Browser stage
@@ -174,12 +180,16 @@ santa-ai-live/
 │   ├── lipsync/       viseme timeline + audio-driven mouth
 │   ├── vendor/viseme/ compiled MIT lip-sync model (TypeScript sources in vendor-src)
 │   ├── voice.js       audio chain and fallbacks
+│   ├── music.js       workshop ambience + event cues (WebAudio)
+│   ├── diag.js        ?diag=1 on-screen sound self-test
 │   ├── ui.js          stage HUD
 │   ├── net.js         WebSocket + REST client
 │   └── admin.js       operator panel
-├── public/assets/     viseme model + license, reference photo
+├── SECURITY.md        access model, what the server exposes publicly
+├── CHANGELOG.md       1.1.0 changes
+├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (80 tests)
+├── tests/             node:test suites (85 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

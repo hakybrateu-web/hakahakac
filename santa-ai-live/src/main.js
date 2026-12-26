@@ -10,6 +10,7 @@ import { createUi } from './ui.js';
 import { createSocket } from './net.js';
 import { VoicePlayer } from './voice.js';
 import { WorkshopMusic } from './music.js';
+import { sanitizeMouth } from './lipsync/mouth.js';
 
 const STORAGE = 'santa-ai-live:settings:v1';
 
@@ -43,12 +44,16 @@ const server = { state: null, settings: null };
 const music = new WorkshopMusic();
 let lastLikeCue = 0;
 let warnedSilent = false;
+let speakingSince = 0;
+let renderErrors = 0;
 const ui = createUi({
   onMute: (muted) => {
     settings.volume = muted ? 0 : local.volume ?? 0.9;
     music.setMuted(muted);
     if (!muted) music.chime();
   },
+  onTiktokConnect: (username) => socket.send({ t: 'connect', username }),
+  onTiktokDisconnect: () => socket.send({ t: 'disconnect' }),
   onJoin: () => music.sfx('join'),
   onGift: () => music.sfx('gift'),
   onLike: () => {
@@ -293,9 +298,24 @@ function frame(now) {
   const dt = Math.min(0.06, (now - last) / 1000);
   last = now;
   elapsed += dt;
-  const mouth = voice.update(dt);
+  const mouth = sanitizeMouth(voice.update(dt));
   const speaking = voice.speaking;
   music.setDuck(speaking ? 0.32 : 1);
+
+  // A line that never reports its end used to leave the queue (and the face)
+  // frozen. If a speech object outlives every sane bound, drop it and move on.
+  if (speaking) {
+    if (!speakingSince) speakingSince = now;
+    else if (now - speakingSince > 26000) {
+      console.warn('[stage] releasing a stuck speech object');
+      voice.cancelAll({ notifyServer: true });
+      ui.hideCaption();
+      ui.toast('Resetting a stuck line.', 2000);
+      speakingSince = 0;
+    }
+  } else {
+    speakingSince = 0;
+  }
   const gesture = gestureQueue.shift() || null;
   if (moodUntil && now > moodUntil) mood = 'warm';
   try {
@@ -308,7 +328,12 @@ function frame(now) {
       gaze: true,
     });
   } catch (err) {
+    renderErrors += 1;
     console.error(err);
+    if (renderErrors === 5) ui.showFatal('The 3D stage hit an error and stopped drawing. Reload to bring Santa back.');
+  }
+  if (renderErrors === 0) {
+    // nothing to do: the counter only exists to report a persistently broken frame
   }
 
   frames++;

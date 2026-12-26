@@ -68,3 +68,25 @@ export class AmplitudeMouth {
     return { ...this.smooth, smile: 0.2 + gate * 0.1, brow: gate * 0.3 };
   }
 }
+
+/**
+ * Last line of defence for the face: a single NaN/undefined from an audio
+ * analyser, a decoder or a half-finished speech object used to freeze or warp
+ * Santa (three.js happily renders NaN transforms as nothing at all). Every
+ * value is coerced, clamped and given a safe default.
+ */
+export function sanitizeMouth(input) {
+  const m = input || {};
+  const n = (value, fallback) => {
+    const num = Number(value);
+    return Number.isFinite(num) ? num : fallback;
+  };
+  return {
+    jawOpen: clamp01(n(m.jawOpen, 0)),
+    mouthWide: clamp01(n(m.mouthWide, 0)),
+    mouthRound: clamp01(n(m.mouthRound, 0)),
+    lipPress: clamp01(n(m.lipPress, 0)),
+    smile: clamp01(n(m.smile, 0.2)),
+    brow: Math.max(-1, Math.min(1, n(m.brow, 0))),
+  };
+}

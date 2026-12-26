@@ -54,7 +54,7 @@ Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOST=127.0.0.1
 Environment=DATA_DIR=/opt/santa/data
-# Environment=ADMIN_TOKEN=change-me
+# Environment=ADMIN_TOKEN=change-me   # optional: omit for an open panel
 # Environment=TIKTOK_USERNAME=
 # Environment=TTS_ENGINE=auto
 ExecStart=/usr/bin/node server/index.js
@@ -71,13 +71,13 @@ WantedBy=multi-user.target
 chown -R santa:santa /opt/santa
 systemctl daemon-reload
 systemctl enable --now santa-ai-live
-journalctl -u santa-ai-live -f        # shows the admin token on first start
+journalctl -u santa-ai-live -f        # startup log: open panel or token mode
 ```
 
 ## 2. HTTPS reverse proxy
 
 TikTok’s connector needs outbound TLS only, but the browser should be served over
-HTTPS: it avoids mixed-content problems, keeps the admin token off plain HTTP and
+HTTPS: it avoids mixed-content problems, keeps any admin password off plain HTTP and
 makes the device voice more reliable. Use Caddy for automatic certificates:
 
 `/etc/caddy/Caddyfile`:
@@ -129,7 +129,7 @@ docker run -d --name santa \
 ```
 
 The image builds the stage, installs production dependencies only, and keeps
-`/app/data` (admin token, TTS cache, avatar cache) on a volume. Put it behind the
+`/app/data` (TTS cache, avatar cache) on a volume. Put it behind the
 same Caddy/Nginx proxy.
 
 ## 4. Streaming setup
@@ -138,11 +138,10 @@ same Caddy/Nginx proxy.
    himself — the connector only reads the chat, it does not publish video).
 2. On the viewer phone, open the HTTPS URL in Chrome, portrait, and add it to the
    home screen if you want a full-screen kiosk feel.
-3. Operator: open `/admin` (the stage's **⚙** button and the splash card both link
-   to it), log in, connect the username, set AI/voice on, choose a device voice if
-   you prefer it, and keep the event log visible. On a hosted instance the token is
-   in the host's log — e.g. **Render → service → Logs**, line `admin token: …` — and
-   it changes whenever the container restarts.
+3. Operator: tap **TikTok** on the stage (or open `/admin` from the **⚙** button),
+   type the username and press **Connect**. There is no password unless you set
+   `ADMIN_TOKEN`; on a public host that is strongly recommended, because anyone who
+   can open the URL can otherwise drive the show.
 4. Emergency stop is always one tap away; **Clear memory** resets the session.
 
 ### OBS / second screen
@@ -184,10 +183,10 @@ software is required by the game itself.
 | Task | How |
 | --- | --- |
 | Update | `git pull` / unzip, `npm ci`, `npm run build`, `systemctl restart santa-ai-live` |
-| Backup | `data/admin-token.txt` and the two caches are disposable; settings are env variables |
+| Backup | The two caches are disposable; settings are env variables |
 | Logs | `journalctl -u santa-ai-live` or the admin event log |
 | Health check | `GET /health` (also a Docker healthcheck) |
-| Rotate admin token | change `ADMIN_TOKEN`, restart, log in again |
+| Rotate admin password | change `ADMIN_TOKEN`, restart, log in again |
 | Resource use | < 150 MB RAM idle; CPU spikes briefly while synthesising voice |
 | Security | keep the panel behind HTTPS, use a long random token, do not enable `ALLOW_SIMULATION` in production |
 
