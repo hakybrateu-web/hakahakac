@@ -101,6 +101,11 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   hidden.
 - A **TEST** button in the footer plays a chime and one spoken line, so “no sound”
   can be diagnosed in one tap (device volume vs. voice engine).
+- Event cues (join, gift, like) are synthesised too, quiet under the voice.
+- `/api/tts-status` (public, no secrets) and a **Test the server voice** button in
+  the admin panel report whether this host can synthesise at all — with
+  `?probe=1` doing a real synthesis, so a blocked Edge voice is visible instead of
+  silent.
 
 **3D stage** (`src/scene.js`, `src/santa/*`)
 - Santa: coat, fur, beard with scalloped curls, glasses, eyes with lids, jaw,
@@ -166,7 +171,7 @@ santa-ai-live/
 │   └── admin.js       operator panel
 ├── public/assets/     viseme model + license, reference photo
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (75 tests)
+├── tests/             node:test suites (78 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

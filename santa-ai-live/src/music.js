@@ -51,6 +51,15 @@ export function bellSchedule(start, end, period = BELL_PERIOD) {
   return times;
 }
 
+// Short cues for the show events. Kept tiny and quiet: these fire while Santa
+// speaks, so they sit under the voice instead of competing with it.
+export const SFX = {
+  join: { notes: [659.25, 880.0], dur: 0.12, gap: 0.085, type: 'triangle', level: 0.1 },
+  gift: { notes: [523.25, 659.25, 783.99, 1046.5], dur: 0.18, gap: 0.075, type: 'sine', level: 0.12 },
+  like: { notes: [1174.66], dur: 0.09, gap: 0, type: 'sine', level: 0.05 },
+  tap: { notes: [440.0], dur: 0.06, gap: 0, type: 'square', level: 0.04 },
+};
+
 export class WorkshopMusic {
   constructor({ volume = 0.55 } = {}) {
     this.volume = volume;
@@ -110,6 +119,41 @@ export class WorkshopMusic {
       this.playing = false;
       return false;
     }
+  }
+
+  /** One-shot event cue ('join' | 'gift' | 'like' | 'tap'). */
+  sfx(kind) {
+    const pattern = SFX[kind];
+    if (!pattern || !this.ctx || !this.master || this.muted) return false;
+    const t0 = this.ctx.currentTime + 0.01;
+    pattern.notes.forEach((hz, i) => {
+      const jitter = kind === 'like' ? 0.94 + Math.random() * 0.12 : 1;
+      this._blip(t0 + i * pattern.gap, hz * jitter, pattern);
+    });
+    return true;
+  }
+
+  _blip(when, hz, { dur = 0.12, type = 'sine', level = 0.1 } = {}) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(level, when + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, dur * 2.2));
+    gain.connect(this.master);
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.value = hz;
+    osc.connect(gain);
+    osc.start(when);
+    osc.stop(when + Math.max(0.06, dur * 2.4));
+    osc.onended = () => {
+      try {
+        gain.disconnect();
+      } catch {
+        /* ignore */
+      }
+    };
   }
 
   /** Short three-note jingle: proves the speakers work as soon as the stage opens. */

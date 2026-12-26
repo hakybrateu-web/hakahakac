@@ -53,6 +53,17 @@ test('health and public state are available without a token', async () => {
   assert.equal(state.state.simulation, true);
 });
 
+test('the public voice diagnostics describe the TTS engine without leaking secrets', async () => {
+  const res = await api('/api/tts-status');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.ok(['edge', 'browser'].includes(body.tts.engine));
+  assert.equal(typeof body.tts.failures, 'number');
+  assert.equal(typeof body.tts.ready, 'boolean');
+  assert.ok(!('token' in body.tts), 'the status must not contain credentials');
+});
+
 test('the admin API rejects an unauthenticated caller', async () => {
   const res = await api('/api/admin/settings', { method: 'POST', body: { aiEnabled: false } });
   assert.equal(res.status, 401);

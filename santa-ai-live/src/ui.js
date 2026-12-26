@@ -39,7 +39,7 @@ export function formatCount(n) {
   return String(v);
 }
 
-export function createUi({ onMute, onSoundTest } = {}) {
+export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
   const els = {
     status: $('status'),
     statusText: $('statusText'),
@@ -96,7 +96,9 @@ export function createUi({ onMute, onSoundTest } = {}) {
       }
     };
     set(els.statViewers, stats.viewersNow ?? 0, -1);
-    set(els.statLikes, stats.likes ?? 0, Number(els.statLikes.dataset.prev || 0));
+    const likesBefore = Number(els.statLikes.dataset.prev || 0);
+    if ((stats.likes ?? 0) > likesBefore) onLike?.(stats.likes);
+    set(els.statLikes, stats.likes ?? 0, likesBefore);
     set(els.statGifts, stats.gifts ?? 0, Number(els.statGifts.dataset.prev || 0));
     els.statLikes.dataset.prev = stats.likes ?? 0;
     els.statGifts.dataset.prev = stats.gifts ?? 0;
@@ -118,6 +120,7 @@ export function createUi({ onMute, onSoundTest } = {}) {
   }
 
   function addJoin(viewer) {
+    onJoin?.(viewer);
     const card = document.createElement('div');
     card.className = 'join-card';
     const name = viewer?.displayName || viewer?.nickname || 'Someone';
@@ -132,6 +135,7 @@ export function createUi({ onMute, onSoundTest } = {}) {
   }
 
   function addGift({ giftName, count, coins, viewer }) {
+    onGift?.({ giftName, count, coins });
     const card = document.createElement('div');
     card.className = 'gift-card';
     const ico = document.createElement('div');

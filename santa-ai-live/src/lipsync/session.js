@@ -214,16 +214,28 @@ export class SynthSpeech {
     };
     this.utterance.onend = () => this.finish();
     this.utterance.onerror = (e) => {
-      if (e.error !== 'interrupted' && e.error !== 'canceled') console.warn('[voice] speechSynthesis error', e.error);
+      if (e.error !== 'interrupted' && e.error !== 'canceled') {
+        this.error = e.error || 'speech-error';
+        console.warn('[voice] speechSynthesis error', this.error);
+      }
       this.finish();
     };
-    // Some Android builds ignore utterances queued immediately after cancel().
+    // Some Android builds ignore utterances queued immediately after cancel(),
+    // and a paused engine drops them silently - hence cancel + resume + speak.
     try {
       synth.cancel();
+      synth.resume();
     } catch {
       /* ignore */
     }
-    synth.speak(this.utterance);
+    try {
+      synth.speak(this.utterance);
+    } catch (err) {
+      this.error = String((err && err.message) || err);
+      console.warn('[voice] speechSynthesis refused the utterance', this.error);
+      this.finish();
+      return;
+    }
     // If the engine never fires onstart (some Android voices), keep the show moving.
     this.watchdog = setTimeout(() => {
       if (!this.running) {

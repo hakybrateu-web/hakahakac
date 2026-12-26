@@ -30,6 +30,9 @@ Open:
 - admin — `http://localhost:3000/admin`
 - health — `http://localhost:3000/health`
 - public state (read-only) — `http://localhost:3000/api/state`
+- voice diagnostics (no secrets) — `http://localhost:3000/api/tts-status`, add
+  `?probe=1` to force a real synthesis and see whether the Edge voice works from
+  this host (the answer to “why is Santa silent?”)
 
 The admin token is printed once at startup and saved to `data/admin-token.txt`
 (mode 0600). Set `ADMIN_TOKEN` in `.env` to choose your own.
@@ -108,7 +111,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 75 automated tests (`node:test`) |
+| `npm test` | 78 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |

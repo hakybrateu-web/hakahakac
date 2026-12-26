@@ -41,11 +41,21 @@ const settings = {
 };
 const server = { state: null, settings: null };
 const music = new WorkshopMusic();
+let lastLikeCue = 0;
+let warnedSilent = false;
 const ui = createUi({
   onMute: (muted) => {
     settings.volume = muted ? 0 : local.volume ?? 0.9;
     music.setMuted(muted);
     if (!muted) music.chime();
+  },
+  onJoin: () => music.sfx('join'),
+  onGift: () => music.sfx('gift'),
+  onLike: () => {
+    const now = performance.now();
+    if (now - lastLikeCue < 450) return;
+    lastLikeCue = now;
+    music.sfx('like');
   },
   // The operator (or a viewer who cannot hear anything) gets an immediate,
   // guaranteed-noise check: a bell chime plus one spoken line.
@@ -148,6 +158,10 @@ const voice = new VoicePlayer({
     ackTimers.delete(key);
     setTimeout(() => acked.delete(key), 8000);
     if (engine) ui.setTicker(`Santa spoke with the ${engine === 'audio' || engine === 'server-voice' ? 'workshop voice' : engine === 'browser' ? 'device voice' : 'captions'}.`);
+    if (engine === 'silent' && !warnedSilent) {
+      warnedSilent = true;
+      ui.toast('Santa has no voice on this device — showing captions. Tap TEST to check the speaker.', 5200);
+    }
   },
 });
 
