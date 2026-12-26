@@ -75,9 +75,13 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Director** (`server/game.js`)
 - Server-authoritative queue: priority + pacing, so the browser can be slow without
   changing who is thanked.
-- Chat: one global reply every 6.5 s and one reply per viewer every 22 s; joins are
-  batched into one greeting; gift streaks are merged; like bursts are aggregated.
-- Idle lines every 18–42 s when the room is quiet.
+- Chat: one global reply every 6.5 s and one reply per viewer every 22 s; gift
+  streaks are merged; like bursts are aggregated.
+- **Santa only speaks when there is something to react to**: he reads and answers
+  comments, and thanks likes and gifts. Joins appear as feed cards but are never
+  spoken, and there are no idle/prompted lines. Operators can re-enable greetings
+  (`GREET_JOINS=1`) or idle chatter (`IDLE_CHATTER=1`), or flip the two switches in
+  the admin panel.
 - Emergency stop, clear memory, AI on/off, voice on/off, volume, speed and voice
   selection, all live from the admin panel.
 - Session memory per viewer (returning viewer, last topic, counts) with a visible,
@@ -99,10 +103,12 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   viseme network (22 visemes, 1 MB, 13× faster than realtime on this CPU), blended
   with a spectral amplitude fallback for weak phones. For `speechSynthesis`, a
   phoneme timeline corrected by the engine's word-boundary events drives the mouth.
-- Workshop ambience (`src/music.js`): a synthesised Christmas pad, a slow bell
-  melody and fireplace crackle built with WebAudio — no audio files, no licences.
-  It ducks under Santa's voice, follows the mute button, and stops when the tab is
-  hidden.
+- Background music (`src/music.js`): **Jingle Bells** on tuned bells over a soft
+  C–F–C–G pad, plus fireplace crackle, all synthesised with WebAudio. The tune was
+  published in 1857 and is public domain, and it is stored in the source as note
+  numbers — no audio files, no attribution, no licence to buy. It ducks under
+  Santa's voice, follows the mute button, pauses when the tab is hidden, and
+  resumes in time instead of dumping a burst of overdue notes.
 - A **TEST** button in the footer plays a chime and one spoken line, so “no sound”
   can be diagnosed in one tap (device volume vs. voice engine).
 - Event cues (join, gift, like) are synthesised too, quiet under the voice.
@@ -126,8 +132,10 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   shelves, presents, candy canes, wreath, garland, a snowing window, warm key light
   plus rim light, fire flicker, drifting camera.
 - Mobile budget: one shadow-casting light, instanced decorations, procedural
-  textures (no image downloads), pixel-ratio cap, automatic quality downgrade if
-  FPS drops, `prefers-reduced-motion` support.
+  textures (no image downloads), pixel-ratio cap (1.5/1.15/1.0 by quality),
+  dynamic resolution (0.62–1.0, see [docs/PERFORMANCE.md](docs/PERFORMANCE.md)),
+  automatic quality downgrade if FPS drops, background-tab render pause and
+  `prefers-reduced-motion` support.
 
 **Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
 - Full-screen 9:16, safe-area aware, no black bars.
@@ -186,7 +194,7 @@ santa-ai-live/
 │   ├── net.js         WebSocket + REST client
 │   └── admin.js       operator panel
 ├── SECURITY.md        access model, what the server exposes publicly
-├── CHANGELOG.md       1.1.0 changes
+├── CHANGELOG.md       1.2.0 changes
 ├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
 ├── tests/             node:test suites (87 tests)

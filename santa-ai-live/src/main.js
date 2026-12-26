@@ -1,6 +1,7 @@
 // Stage entry point: builds the 3D workshop, connects to the show server and
 // plays Santa's voice with lip-sync.
 import './styles.css';
+import { stepRenderScale } from './perf.js';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/nunito/400.css';
 import '@fontsource/nunito/700.css';
@@ -46,6 +47,9 @@ let lastLikeCue = 0;
 let warnedSilent = false;
 let speakingSince = 0;
 let renderErrors = 0;
+let renderScale = 1;
+let slowWindows = 0;
+let fastWindows = 0;
 const ui = createUi({
   onMute: (muted) => {
     settings.volume = muted ? 0 : local.volume ?? 0.9;
@@ -151,12 +155,6 @@ try {
 }
 
 document.getElementById('fatalRetry')?.addEventListener('click', () => window.location.reload());
-
-// Mute the ambience while the tab is in the background: phones throttle anyway,
-// and a silent tab should not keep the audio session open.
-document.addEventListener('visibilitychange', () => {
-  music.setMuted(document.hidden ? true : ui.muted);
-});
 
 document.getElementById('stage')?.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -307,6 +305,7 @@ function onSpeak(msg) {
 
 // ---------------------------------------------------------------- render loop
 let last = performance.now();
+let rafId = 0;
 let elapsed = 0;
 let frames = 0;
 let fpsWindow = 0;
@@ -367,10 +366,32 @@ function frame(now) {
       stage?.setQuality(quality);
       ui.setTicker(`Graphics set to ${quality} to keep the stream smooth.`);
     }
+    // Phones are fill-rate bound: drop the internal resolution before giving up
+    // on detail, and walk it back once the GPU has headroom again.
+    const before = renderScale;
+    ({ scale: renderScale, slow: slowWindows, fast: fastWindows } = stepRenderScale(renderScale, fps, slowWindows, fastWindows));
+    if (renderScale !== before) {
+      stage?.setRenderScale(renderScale);
+      ui.setTicker(`Rendering at ${Math.round(renderScale * 100)}% to keep the stream smooth.`);
+    }
   }
-  requestAnimationFrame(frame);
+  rafId = requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+rafId = requestAnimationFrame(frame);
+
+// Background tab: mute the ambience and stop the render loop outright. Chrome
+// already throttles hidden tabs, but stopping means no GPU work at all, and the
+// restart resets the clock so the first visible frame is not a giant step.
+document.addEventListener('visibilitychange', () => {
+  music.setMuted(document.hidden ? true : ui.muted);
+  if (document.hidden) {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  } else if (!rafId) {
+    last = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+});
 
 // ---------------------------------------------------------------- start gate
 function start() {
@@ -467,6 +488,9 @@ window.__SANTA__ = {
   },
   gestures: () => Object.keys(animator?.gestures || {}),
   sceneStats: () => ({ triangles: stage?.stats.triangles, calls: stage?.stats.calls(), textures: stage?.stats.textures() }),
+  get renderScale() {
+    return renderScale;
+  },
   onSpeak: (text) => voice.speak({ id: -1, text, audioUrl: null, estimatedMs: 3000 }),
   hasWebGL: !!stage,
 };

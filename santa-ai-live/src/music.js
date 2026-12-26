@@ -1,54 +1,82 @@
-// Workshop ambience: a soft Christmas pad, a slow bell melody and fire crackle,
-// all synthesised in the browser with WebAudio - no audio files, no licences,
-// no extra network requests.
+// Workshop ambience: Jingle Bells on the bells over a soft pad and fireplace
+// crackle, all synthesised in the browser with WebAudio - no audio files, no
+// licences, no extra network requests. The tune (1857, public domain) lives in
+// the source as note numbers, so there is nothing to download or license.
 //
 // It only starts from a user gesture (mobile autoplay rules), ducks under
 // Santa's voice, and is silenced by the stage's mute button. Everything is
 // wrapped in try/catch: a device without WebAudio simply gets no ambience and
 // the show carries on.
 
+// "Jingle Bells" (James Lord Pierpont, 1857) is public domain, so the melody can
+// live in the source as note numbers - no audio file, no licence, and it is the
+// tune everyone recognises. Encoded as [midiNote, beats]; the bells play it.
+export const JINGLE_BELLS = [
+  [64, 1], [64, 1], [64, 2],
+  [64, 1], [64, 1], [64, 2],
+  [64, 1], [67, 1], [60, 1], [62, 1], [64, 4],
+  [65, 1], [65, 1], [65, 2],
+  [65, 1], [64, 1], [64, 2],
+  [64, 1], [62, 1], [62, 1], [64, 1], [62, 2], [67, 2],
+  [64, 1], [64, 1], [64, 2],
+  [64, 1], [64, 1], [64, 2],
+  [64, 1], [67, 1], [60, 1], [62, 1], [64, 4],
+  [65, 1], [65, 1], [65, 2],
+  [65, 1], [64, 1], [64, 2],
+  [67, 1], [67, 1], [65, 1], [62, 1], [60, 4],
+];
+
+export const BPM = 116;
+export const BEAT_SECONDS = 60 / BPM;
+export const CHIME_STEPS = [7, 12, 16];
+
 const CHORDS = [
   { name: 'C', hz: [130.81, 196.0, 261.63, 329.63] },
-  { name: 'Am', hz: [110.0, 164.81, 220.0, 261.63] },
   { name: 'F', hz: [87.31, 174.61, 261.63, 349.23] },
   { name: 'G', hz: [98.0, 196.0, 246.94, 293.66] },
 ];
+export const BAR_SECONDS = 4 * BEAT_SECONDS;
 
-// C major pentatonic, one octave up: the bells never clash with the pad.
-const BELL_STEPS = [0, 2, 4, 7, 9, 12, 9, 7, 4, 2];
-const BELL_BASE_HZ = 523.25; // C5
-const BELL_PERIOD = 2.4;
-const CHORD_PERIOD = 8;
-const CHIME_STEPS = [7, 12, 16];
-
-/** Frequency of the nth bell step (semitones above C5). */
-export function bellHz(step) {
-  return BELL_BASE_HZ * Math.pow(2, step / 12);
+/** One chord per bar: C, F, C, G — the harmony the tune implies. */
+export function barChord(bar) {
+  const order = [0, 1, 0, 2];
+  return CHORDS[order[((bar % order.length) + order.length) % order.length]];
 }
 
-/** Chord used for a given chord index (wraps). */
-export function chordAt(index) {
-  return CHORDS[((index % CHORDS.length) + CHORDS.length) % CHORDS.length];
+
+/** Equal-temperament frequency for a MIDI note (69 = A4 = 440 Hz). */
+export function midiToHz(note) {
+  return 440 * Math.pow(2, (note - 69) / 12);
 }
 
-/** Bell melody step for a given beat index (wraps). */
-export function bellStepAt(index) {
-  return BELL_STEPS[((index % BELL_STEPS.length) + BELL_STEPS.length) % BELL_STEPS.length];
+/** How long one pass of the melody lasts, in seconds. */
+export function melodySeconds(melody = JINGLE_BELLS) {
+  return melody.reduce((sum, [, beats]) => sum + beats * BEAT_SECONDS, 0);
 }
 
 /**
- * Times (in seconds from `start`) at which bells should be scheduled before
- * `end`. Pure so it can be unit tested without an AudioContext.
+ * Note onsets from `start` (a note boundary) up to `end`, wrapping the melody,
+ * with frequency and length. Pure, so the arrangement can be tested without a
+ * WebAudio context.
  */
-export function bellSchedule(start, end, period = BELL_PERIOD) {
-  const times = [];
-  if (!(period > 0)) return times;
+export function melodySchedule(start, end, melody = JINGLE_BELLS) {
+  const out = [];
+  if (!Array.isArray(melody) || melody.length === 0) return out;
   let t = start;
-  while (t < end) {
-    times.push(Number(t.toFixed(3)));
-    t += period;
+  let i = 0;
+  while (t < end && out.length < 4000) {
+    const [note, beats] = melody[i % melody.length];
+    const len = beats * BEAT_SECONDS;
+    out.push({ at: Number(t.toFixed(3)), hz: Number(midiToHz(note).toFixed(2)), len: Number(len.toFixed(3)) });
+    t += len;
+    i += 1;
   }
-  return times;
+  return out;
+}
+
+/** Frequency of the nth bell step (semitones above C5) - used by the chime. */
+export function bellHz(step) {
+  return 523.25 * Math.pow(2, step / 12);
 }
 
 // Short cues for the show events. Kept tiny and quiet: these fire while Santa
@@ -70,8 +98,8 @@ export class WorkshopMusic {
     this.playing = false;
     this.timer = null;
     this.chordIndex = 0;
-    this.bellIndex = 0;
-    this.nextBellAt = 0;
+    this.noteIndex = 0;
+    this.nextNoteAt = 0;
     this.nextChordAt = 0;
     this.pad = [];
   }
@@ -110,7 +138,7 @@ export class WorkshopMusic {
       this.playing = true;
       const now = this.ctx.currentTime;
       this.nextChordAt = now + 0.05;
-      this.nextBellAt = now + 0.6;
+      this.nextNoteAt = now + 0.4;
       this._startCrackle();
       this._tick();
       this.timer = setInterval(() => this._tick(), 500);
@@ -166,21 +194,29 @@ export class WorkshopMusic {
 
   _tick() {
     if (!this.ctx || !this.playing) return;
+    // A hidden tab needs no notes; resync on return so the tune never unloads a
+    // burst of overdue notes the moment the phone comes back.
+    if (typeof document !== 'undefined' && document.hidden) return;
     const now = this.ctx.currentTime;
-    const horizon = now + 1.2;
-    while (this.nextBellAt < horizon) {
-      this._bell(this.nextBellAt, bellHz(bellStepAt(this.bellIndex)), 0.085);
-      this.bellIndex += 1;
-      this.nextBellAt += BELL_PERIOD;
+    if (this.nextNoteAt < now - 0.25) this.nextNoteAt = now + 0.25;
+    if (this.nextChordAt < now - 0.25) this.nextChordAt = now + 0.05;
+    const horizon = now + 1.5;
+    while (this.nextNoteAt < horizon) {
+      const [note, beats] = JINGLE_BELLS[this.noteIndex % JINGLE_BELLS.length];
+      const len = beats * BEAT_SECONDS;
+      this._bell(this.nextNoteAt, midiToHz(note), 0.1, Math.max(0.32, Math.min(1.6, len * 1.5)));
+      this.noteIndex += 1;
+      this.nextNoteAt += len;
     }
+    // One chord per bar, under the melody.
     while (this.nextChordAt < horizon) {
-      this._chord(this.nextChordAt, chordAt(this.chordIndex));
+      this._chord(this.nextChordAt, barChord(this.chordIndex));
       this.chordIndex += 1;
-      this.nextChordAt += CHORD_PERIOD;
+      this.nextChordAt += BAR_SECONDS;
     }
   }
 
-  _chord(when, chord) {
+  _chord(when, chord, duration = BAR_SECONDS) {
     const ctx = this.ctx;
     if (!ctx) return;
     const gain = ctx.createGain();
@@ -190,7 +226,7 @@ export class WorkshopMusic {
     filter.Q.value = 0.4;
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(0.1, when + 1.6);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + CHORD_PERIOD + 0.4);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + duration + 0.3);
     filter.connect(gain).connect(this.master);
     const oscs = [];
     chord.hz.forEach((hz, i) => {
@@ -200,7 +236,7 @@ export class WorkshopMusic {
       osc.detune.value = i % 2 ? 4 : -4;
       osc.connect(filter);
       osc.start(when);
-      osc.stop(when + CHORD_PERIOD + 0.6);
+      osc.stop(when + duration + 0.5);
       oscs.push(osc);
     });
     oscs[0].onended = () => {
@@ -213,13 +249,13 @@ export class WorkshopMusic {
     };
   }
 
-  _bell(when, hz, level = 0.1) {
+  _bell(when, hz, level = 0.1, decay = 1.9) {
     const ctx = this.ctx;
     if (!ctx) return;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, when);
     gain.gain.exponentialRampToValueAtTime(level, when + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + 1.9);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + decay);
     gain.connect(this.master);
     const osc = ctx.createOscillator();
     osc.type = 'sine';
@@ -232,9 +268,9 @@ export class WorkshopMusic {
     osc.connect(gain);
     harmonic.connect(harmonicGain).connect(gain);
     osc.start(when);
-    osc.stop(when + 2.0);
+    osc.stop(when + decay + 0.05);
     harmonic.start(when);
-    harmonic.stop(when + 2.0);
+    harmonic.stop(when + decay + 0.05);
     osc.onended = () => {
       try {
         gain.disconnect();

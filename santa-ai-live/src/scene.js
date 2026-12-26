@@ -626,12 +626,15 @@ export function createStage(canvas, { quality = 'medium', reducedMotion = false 
   let width = 0;
   let height = 0;
   let dpr = 1;
+  let renderScale = 1;
   function resize() {
     const rect = canvas.getBoundingClientRect();
     width = Math.max(1, rect.width);
     height = Math.max(1, rect.height);
-    dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : quality === 'medium' ? 1.6 : 1.25);
-    renderer.setPixelRatio(dpr);
+    // Fill rate is what actually limits a phone GPU; 1.15x on a 1080p panel is
+    // already ~1.4 MP, and the adaptive scale below can drop further.
+    dpr = Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.5 : quality === 'medium' ? 1.15 : 1.0);
+    renderer.setPixelRatio(dpr * renderScale);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     // Frame Santa by height: head sits in the upper third, chat overlays the floor.
@@ -710,16 +713,27 @@ export function createStage(canvas, { quality = 'medium', reducedMotion = false 
     // Rebuild is expensive; the practical mid-session change is pixel ratio + shadows.
     const high = next === 'high';
     renderer.shadowMap.enabled = next !== 'low';
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, high ? 2 : next === 'medium' ? 1.6 : 1.25));
+    quality = next;
+    dpr = Math.min(window.devicePixelRatio || 1, high ? 1.5 : next === 'medium' ? 1.15 : 1.0);
+    renderer.setPixelRatio(dpr * renderScale);
     renderer.setSize(width, height, false);
+  }
+
+  /** Dynamic resolution: 1 = native for this quality, 0.62 = cheapest. */
+  function setRenderScale(scale) {
+    renderScale = Math.max(0.62, Math.min(1, Number(scale) || 1));
+    renderer.setPixelRatio(dpr * renderScale);
+    renderer.setSize(width, height, false);
+    return renderScale;
   }
 
   const stats = {
     triangles: countTriangles(scene),
+    renderScale: () => renderScale,
     calls: () => renderer.info.render.calls,
     textures: () => renderer.info.memory.textures,
     geometries: () => renderer.info.memory.geometries,
   };
 
-  return { renderer, scene, camera, cameraTarget, parts, animator, render, updateSanta, resize, setQuality, stats, lights };
+  return { renderer, scene, camera, cameraTarget, parts, animator, render, updateSanta, resize, setQuality, setRenderScale, stats, lights };
 }
