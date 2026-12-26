@@ -85,9 +85,6 @@ a working default; the game starts with no `.env` at all.
 | `LLM_API_KEY` | empty | Only for a local server that requires one; never a paid key |
 | `CHAT_REPLY_COOLDOWN_MS` | `6500` | Global gap between chat answers |
 | `PER_VIEWER_CHAT_COOLDOWN_MS` | `22000` | Per-viewer gap |
-| `GREET_JOINS` | `0` | `1` lets Santa greet new viewers. Off = joins are shown but never spoken |
-| `IDLE_CHATTER` | `0` | `1` re-enables unprompted lines when the room is quiet. Off = Santa only reacts to comments, likes and gifts |
-| `IDLE_MIN_MS` / `IDLE_MAX_MS` | `18000` / `42000` | Quiet-room chatter window (only used when `IDLE_CHATTER=1`) |
 | `ALLOW_SIMULATION` | `0` | `1` enables the admin test-event buttons (labelled TEST). Keep 0 on a real stream |
 | `DATA_DIR` | `./data` | Admin token, TTS cache, avatar cache |
 | `LOG_LEVEL` | `info` | `debug` / `info` / `warn` / `error` |
@@ -121,7 +118,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 104 automated tests (`node:test`) |
+| `npm test` | 118 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |
