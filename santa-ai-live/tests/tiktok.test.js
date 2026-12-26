@@ -46,6 +46,8 @@ test('real connector payloads map onto the game event shape', () => {
   assert.equal(mapEvent('member', { user }).type, 'join');
   assert.equal(mapEvent('social', { user, displayType: 'pm_main_follow_message' }).type, 'follow');
   assert.equal(mapEvent('social', { user, displayType: 'pm_main_share_message' }).type, 'share');
+  assert.equal(mapEvent('follow', { user }).type, 'follow');
+  assert.equal(mapEvent('share', { user }).type, 'share');
   assert.equal(mapEvent('subscribe', { user }).type, 'subscribe');
   assert.equal(mapEvent('like', { user, likeCount: 12 }).count, 12);
   assert.equal(mapEvent('roomUser', { viewerCount: 315 }).viewerCount, 315);
@@ -156,4 +158,30 @@ test('invalid usernames never reach the network', async () => {
   assert.equal(res.ok, false);
   assert.equal(res.error, 'invalid_username');
   assert.equal(built, 0);
+});
+
+test('connector v2.6 options are shaped the way the library expects', async () => {
+  FakeClient.instances = [];
+  const src = createTikTokSource({
+    config: {
+      ...baseConfig,
+      tiktok: {
+        ...baseConfig.tiktok,
+        retryMs: 10,
+        signApiKey: 'test-sign-key',
+        sessionId: 'session-abc',
+        ttTargetIdc: 'useast1a',
+      },
+    },
+    clientFactory: async () => FakeClient,
+  });
+  await src.connect('santaclaus');
+  await wait(20);
+  const opts = FakeClient.instances[0].options;
+  assert.equal(opts.apiKey, 'test-sign-key');
+  assert.deepEqual(opts.session, {
+    cookie: { type: 'cookie', value: { sessionId: 'session-abc', ttTargetIdc: 'useast1a' } },
+  });
+  assert.equal(opts.enableExtendedGiftInfo, true);
+  await src.disconnect();
 });

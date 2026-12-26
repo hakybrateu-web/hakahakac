@@ -159,7 +159,7 @@ santa-ai-live/
 │   └── admin.js       operator panel
 ├── public/assets/     viseme model + license, reference photo
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (64 tests)
+├── tests/             node:test suites (65 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

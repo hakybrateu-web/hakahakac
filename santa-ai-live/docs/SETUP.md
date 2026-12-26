@@ -57,8 +57,9 @@ a working default; the game starts with no `.env` at all.
 | `ADMIN_TOKEN` | generated | Admin password. Empty = generate in `data/admin-token.txt` |
 | `TIKTOK_USERNAME` | empty | Prefill / auto-connect username |
 | `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot |
-| `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for regions that need a signed-in session |
-| `TIKTOK_PROXY` | empty | Optional proxy for the connector |
+| `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for flows that need a signed-in session |
+| `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
+| `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
 | `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
 | `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
@@ -89,7 +90,8 @@ a working default; the game starts with no `.env` at all.
 
 If the account is not LIVE, the panel says so in plain language. If TikTok refuses
 the signature, the panel says the unofficial connector may need an update — see
-`DEPLOYMENT.md` for the signing options.
+`DEPLOYMENT.md` for the signing options. The connector gives up after 45 seconds
+with a readable timeout instead of hanging the button.
 
 ## 5. Dev mode
 
@@ -106,7 +108,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 64 automated tests (`node:test`) |
+| `npm test` | 65 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |

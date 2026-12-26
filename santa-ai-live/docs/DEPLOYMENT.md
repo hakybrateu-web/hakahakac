@@ -153,13 +153,13 @@ software is required by the game itself.
 
 - The connector is **unofficial** and changes can break it. Update it with
   `npm install tiktok-live-connector@latest` and re-run the tests.
-- TikTok increasingly requires request signing. If connections fail with a
-  signature/Euler error:
+- Connector v2.6 delegates WebSocket signing to an Euler Stream sign server. It
+  has a bundled free path, but TikTok or that service may demand a key:
   - update the connector first,
   - try a different region/IP (some datacenter IPs are blocked),
-  - or configure the signing support the connector’s README describes
-    (`SIGN_API_KEY` with a signing provider — that provider may be paid; it is the
-    streamer’s choice and is **not** included or required by this project).
+  - if you choose to add a signing provider, set `TIKTOK_SIGN_API_KEY`. That key
+    may come from a paid provider; it is the streamer’s choice and is **not**
+    included, required or used by default in this project.
 - Some rooms require a logged-in `sessionid` cookie (`TIKTOK_SESSION_ID`). Treat
   that cookie as a password.
 - Using an unofficial client may violate TikTok’s Terms of Service. Operate at your

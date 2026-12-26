@@ -75,6 +75,10 @@ export function mapEvent(event, msg = {}) {
     }
     case 'member':
       return { type: 'join', ts, user };
+    case 'follow':
+      return { type: 'follow', ts, user };
+    case 'share':
+      return { type: 'share', ts, user };
     case 'social': {
       const kind = `${msg.displayType || ''} ${msg.shareType || ''} ${msg.action || ''}`.toLowerCase();
       const isFollow = /follow/.test(kind) || msg.followRole !== undefined;
@@ -159,6 +163,9 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
     c.on('gift', (msg) => emit('gift', msg));
     c.on('member', (msg) => emit('member', msg));
     c.on('social', (msg) => emit('social', msg));
+    // v2.6 also emits these two as their own events; handle both shapes.
+    c.on('follow', (msg) => emit('follow', msg));
+    c.on('share', (msg) => emit('share', msg));
     c.on('subscribe', (msg) => emit('subscribe', msg));
     c.on('like', (msg) => emit('like', msg));
     c.on('roomUser', (msg) => emit('roomUser', msg));
@@ -196,11 +203,23 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
         fetchRoomInfoOnConnect: true,
         enableExtendedGiftInfo: true,
       };
-      if (config.tiktok.sessionId) options.session = { cookie: config.tiktok.sessionId };
-      if (config.tiktok.proxy) options.webClientOptions = { agent: undefined, proxy: config.tiktok.proxy };
+      // Optional signing key for the connector's sign server. Not required, not
+      // bundled, and never a paid dependency of this project (see DEPLOYMENT.md).
+      if (config.tiktok.signApiKey) options.apiKey = config.tiktok.signApiKey;
+      if (config.tiktok.sessionId) {
+        options.session = {
+          cookie: {
+            type: 'cookie',
+            value: { sessionId: config.tiktok.sessionId, ttTargetIdc: config.tiktok.ttTargetIdc || '' },
+          },
+        };
+      }
       client = new Ctor(username, options);
       bind(client);
-      await client.connect();
+      await Promise.race([
+        client.connect(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('TikTok did not answer within 45 seconds.')), 45000).unref?.()),
+      ]);
       return { ok: true };
     } catch (err) {
       const message = err?.message || String(err);

@@ -91,9 +91,10 @@ export const config = {
     // tiktok-live-connector options that help on restricted networks
     sessionId: env.TIKTOK_SESSION_ID || '',
     ttTargetIdc: env.TIKTOK_TT_TARGET_IDC || '',
+    // Optional key for the connector's signing provider. Empty = bundled path.
+    signApiKey: env.TIKTOK_SIGN_API_KEY || '',
     // Reconnect backoff (ms)
     retryMs: num(env.TIKTOK_RETRY_MS, 8000),
-    proxy: env.TIKTOK_PROXY || '',
   },
   // Development helpers. Simulated events are disabled unless explicitly enabled,
   // and the UI always labels them "TEST".
