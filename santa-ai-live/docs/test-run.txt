@@ -6,494 +6,500 @@ TAP version 13
 # Subtest: intent recognition covers the questions viewers actually ask
 ok 1 - intent recognition covers the questions viewers actually ask
   ---
-  duration_ms: 9.954238
+  duration_ms: 12.117726
   type: 'test'
   ...
 # Subtest: event lines use the viewer name and gift
 ok 2 - event lines use the viewer name and gift
   ---
-  duration_ms: 4.006774
+  duration_ms: 4.394499
   type: 'test'
   ...
 # Subtest: gift streaks are thanked as a streak, not one line per gift
 ok 3 - gift streaks are thanked as a streak, not one line per gift
   ---
-  duration_ms: 0.489644
+  duration_ms: 0.368559
   type: 'test'
   ...
 # Subtest: chat answers are varied: 30 questions do not repeat a line
 ok 4 - chat answers are varied: 30 questions do not repeat a line
   ---
-  duration_ms: 2.775432
+  duration_ms: 2.838216
   type: 'test'
   ...
 # Subtest: sensitive and profane comments get a safe deflection, never the raw text
 ok 5 - sensitive and profane comments get a safe deflection, never the raw text
   ---
-  duration_ms: 0.854738
+  duration_ms: 0.834745
   type: 'test'
   ...
 # Subtest: unknown questions are answered honestly without inventing facts
 ok 6 - unknown questions are answered honestly without inventing facts
   ---
-  duration_ms: 0.637698
+  duration_ms: 0.422185
   type: 'test'
   ...
 # Subtest: statements are sometimes left alone so the stream is not a wall of speech
 ok 7 - statements are sometimes left alone so the stream is not a wall of speech
   ---
-  duration_ms: 2.362505
+  duration_ms: 1.945046
   type: 'test'
   ...
 # Subtest: no unresolved slots leak into speech
 ok 8 - no unresolved slots leak into speech
   ---
-  duration_ms: 0.782104
+  duration_ms: 0.713187
   type: 'test'
   ...
 # Subtest: Christmas countdown is correct around the holiday
 ok 9 - Christmas countdown is correct around the holiday
   ---
-  duration_ms: 0.603817
+  duration_ms: 0.696617
   type: 'test'
   ...
 # Subtest: normalizeEvent keeps only real event shapes and clamps counts
 ok 10 - normalizeEvent keeps only real event shapes and clamps counts
   ---
-  duration_ms: 3.150758
+  duration_ms: 3.022671
   type: 'test'
   ...
 # Subtest: blocked comments are logged as hidden and never spoken
 ok 11 - blocked comments are logged as hidden and never spoken
   ---
-  duration_ms: 127.324054
+  duration_ms: 127.287336
   type: 'test'
   ...
 # Subtest: a real chat question becomes one spoken line with audio and a caption
 ok 12 - a real chat question becomes one spoken line with audio and a caption
   ---
-  duration_ms: 157.561827
+  duration_ms: 156.308241
   type: 'test'
   ...
 # Subtest: AI off silences autonomous speech, but the operator test button still speaks
 ok 13 - AI off silences autonomous speech, but the operator test button still speaks
   ---
-  duration_ms: 244.09257
+  duration_ms: 244.605558
   type: 'test'
   ...
 # Subtest: gift streaks are merged into one thank-you with the final count
 ok 14 - gift streaks are merged into one thank-you with the final count
   ---
-  duration_ms: 141.754376
+  duration_ms: 141.850607
   type: 'test'
   ...
 # Subtest: a burst of joins is greeted as a group instead of one line each
 ok 15 - a burst of joins is greeted as a group instead of one line each
   ---
-  duration_ms: 142.192692
+  duration_ms: 141.769677
   type: 'test'
   ...
 # Subtest: a like burst produces one aggregate broadcast and one thanks
 ok 16 - a like burst produces one aggregate broadcast and one thanks
   ---
-  duration_ms: 157.211085
+  duration_ms: 141.83377
   type: 'test'
   ...
 # Subtest: emergency stop cancels the in-flight line and clears the queue
 ok 17 - emergency stop cancels the in-flight line and clears the queue
   ---
-  duration_ms: 182.700632
+  duration_ms: 182.943131
   type: 'test'
   ...
 # Subtest: a stop during TTS synthesis prevents the line from playing afterwards
 ok 18 - a stop during TTS synthesis prevents the line from playing afterwards
   ---
-  duration_ms: 183.290116
+  duration_ms: 183.228482
   type: 'test'
   ...
 # Subtest: settings are clamped and broadcast, and turning AI off cancels speech
 ok 19 - settings are clamped and broadcast, and turning AI off cancels speech
   ---
-  duration_ms: 105.080056
+  duration_ms: 104.493819
   type: 'test'
   ...
 # Subtest: memory is real, inspectable and clearable
 ok 20 - memory is real, inspectable and clearable
   ---
-  duration_ms: 81.496612
+  duration_ms: 81.71869
   type: 'test'
   ...
 # Subtest: test events are labelled so the operator can never mistake them for LIVE
 ok 21 - test events are labelled so the operator can never mistake them for LIVE
   ---
-  duration_ms: 101.500571
+  duration_ms: 101.204376
   type: 'test'
   ...
 # Subtest: connector status is stored and pushed to the stage
 ok 22 - connector status is stored and pushed to the stage
   ---
-  duration_ms: 0.620559
+  duration_ms: 0.709779
   type: 'test'
   ...
 # Subtest: TikTok room totals are used instead of double-counting likes and viewers
 ok 23 - TikTok room totals are used instead of double-counting likes and viewers
   ---
-  duration_ms: 121.753137
+  duration_ms: 120.496973
   type: 'test'
   ...
 # Subtest: a quiet room produces an idle line without a viewer and never crashes
 ok 24 - a quiet room produces an idle line without a viewer and never crashes
   ---
-  duration_ms: 901.75809
+  duration_ms: 900.906546
   type: 'test'
   ...
 # Subtest: the vendored viseme model loads and has the expected shape
 ok 25 - the vendored viseme model loads and has the expected shape
   ---
-  duration_ms: 1.184758
+  duration_ms: 1.376005
   type: 'test'
   ...
 # Subtest: the neural detector produces monotonic viseme events from real audio samples
 ok 26 - the neural detector produces monotonic viseme events from real audio samples
   ---
-  duration_ms: 285.7096
+  duration_ms: 202.107535
   type: 'test'
   ...
 # Subtest: text timeline covers a full sentence and keeps characters ordered
 ok 27 - text timeline covers a full sentence and keeps characters ordered
   ---
-  duration_ms: 2.131914
+  duration_ms: 3.008874
   type: 'test'
   ...
 # Subtest: slower speech rate stretches the timeline
 ok 28 - slower speech rate stretches the timeline
   ---
-  duration_ms: 0.429555
+  duration_ms: 0.565163
   type: 'test'
   ...
 # Subtest: coarticulation turns visemes into mouth weights Santa can pose
 ok 29 - coarticulation turns visemes into mouth weights Santa can pose
   ---
-  duration_ms: 0.873605
+  duration_ms: 1.114843
   type: 'test'
   ...
 # Subtest: Oculus weights map onto the rig mouth controls within range
 ok 30 - Oculus weights map onto the rig mouth controls within range
   ---
-  duration_ms: 0.331816
+  duration_ms: 0.437097
   type: 'test'
   ...
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"HTTP 503"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"answer rejected by safety filter"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"HTTP 503"}
 # Subtest: the local model is off unless the operator enables it
 ok 31 - the local model is off unless the operator enables it
   ---
-  duration_ms: 1.12909
+  duration_ms: 1.263819
   type: 'test'
   ...
 # Subtest: an OpenAI-compatible local answer is cleaned before Santa says it
 ok 32 - an OpenAI-compatible local answer is cleaned before Santa says it
   ---
-  duration_ms: 5.501947
+  duration_ms: 7.406961
   type: 'test'
   ...
 # Subtest: unsafe or out-of-character model output is discarded, not spoken
 ok 33 - unsafe or out-of-character model output is discarded, not spoken
   ---
-  duration_ms: 3.034701
+  duration_ms: 4.472047
   type: 'test'
   ...
-# [15:57:18] WARN  llm: local model unavailable, using the built-in replies {"error":"aborted"}
+# [16:04:48] WARN  llm: local model unavailable, using the built-in replies {"error":"aborted"}
 # Subtest: a dead or slow endpoint never breaks the show
 ok 34 - a dead or slow endpoint never breaks the show
   ---
-  duration_ms: 31.803891
+  duration_ms: 31.730439
   type: 'test'
   ...
 # Subtest: with a local model attached, unknown questions use it and fall back safely
 ok 35 - with a local model attached, unknown questions use it and fall back safely
   ---
-  duration_ms: 510.758274
+  duration_ms: 513.103651
   type: 'test'
   ...
 # Subtest: links and scam spam never reach Santa
 ok 36 - links and scam spam never reach Santa
   ---
-  duration_ms: 7.272429
+  duration_ms: 5.608419
   type: 'test'
   ...
 # Subtest: slurs and explicit content are blocked
 ok 37 - slurs and explicit content are blocked
   ---
-  duration_ms: 0.376566
+  duration_ms: 0.276502
   type: 'test'
   ...
 # Subtest: prompt injection is ignored
 ok 38 - prompt injection is ignored
   ---
-  duration_ms: 0.264643
+  duration_ms: 0.173758
   type: 'test'
   ...
 # Subtest: mild profanity is shown but flagged so Santa deflects instead of repeating it
 ok 39 - mild profanity is shown but flagged so Santa deflects instead of repeating it
   ---
-  duration_ms: 1.232997
+  duration_ms: 0.804887
   type: 'test'
   ...
 # Subtest: sensitive topics are answered safely, never read aloud verbatim
 ok 40 - sensitive topics are answered safely, never read aloud verbatim
   ---
-  duration_ms: 0.575294
+  duration_ms: 0.462574
   type: 'test'
   ...
 # Subtest: deleet normalises common disguises
 ok 41 - deleet normalises common disguises
   ---
-  duration_ms: 0.389915
+  duration_ms: 0.249853
   type: 'test'
   ...
 # Subtest: usernames are cleaned, emoji and digits removed, blocked names become friend
 ok 42 - usernames are cleaned, emoji and digits removed, blocked names become friend
   ---
-  duration_ms: 3.099771
+  duration_ms: 2.196593
   type: 'test'
   ...
 # Subtest: speakable strips markup, emoji and shorthand but keeps punctuation
 ok 43 - speakable strips markup, emoji and shorthand but keeps punctuation
   ---
-  duration_ms: 1.400758
+  duration_ms: 1.238689
   type: 'test'
   ...
 # Subtest: avatar URLs are restricted to TikTok image hosts
 ok 44 - avatar URLs are restricted to TikTok image hosts
   ---
-  duration_ms: 0.625968
+  duration_ms: 0.661838
   type: 'test'
   ...
 # Subtest: bells follow equal temperament from C5
 ok 45 - bells follow equal temperament from C5
   ---
-  duration_ms: 1.518741
+  duration_ms: 1.401829
   type: 'test'
   ...
 # Subtest: chords wrap around the progression
 ok 46 - chords wrap around the progression
   ---
-  duration_ms: 0.367708
+  duration_ms: 0.293163
   type: 'test'
   ...
 # Subtest: the bell melody wraps and keeps its shape
 ok 47 - the bell melody wraps and keeps its shape
   ---
-  duration_ms: 0.272931
+  duration_ms: 0.252914
   type: 'test'
   ...
 # Subtest: bell scheduling is ordered, gap-correct and bounded
 ok 48 - bell scheduling is ordered, gap-correct and bounded
   ---
-  duration_ms: 2.889961
+  duration_ms: 2.724789
   type: 'test'
   ...
 # Subtest: the ambience stays silent until a gesture unlocks it
 ok 49 - the ambience stays silent until a gesture unlocks it
   ---
-  duration_ms: 0.70383
+  duration_ms: 0.74633
   type: 'test'
   ...
 # Subtest: the event cues are short, ascending and quiet
 ok 50 - the event cues are short, ascending and quiet
   ---
-  duration_ms: 0.405447
+  duration_ms: 0.365492
   type: 'test'
   ...
 # Subtest: event cues are silent until the audio context exists
 ok 51 - event cues are silent until the audio context exists
   ---
-  duration_ms: 0.49741
+  duration_ms: 0.367236
   type: 'test'
   ...
 # Subtest: health and public state are available without a token
 ok 52 - health and public state are available without a token
   ---
-  duration_ms: 234.243195
+  duration_ms: 168.167746
   type: 'test'
   ...
 # Subtest: the public voice diagnostics describe the TTS engine without leaking secrets
 ok 53 - the public voice diagnostics describe the TTS engine without leaking secrets
   ---
-  duration_ms: 6.215039
+  duration_ms: 5.097605
+  type: 'test'
+  ...
+# Subtest: the TTS audio is served under both addresses, with a real body
+ok 54 - the TTS audio is served under both addresses, with a real body
+  ---
+  duration_ms: 23.652056
   type: 'test'
   ...
 # Subtest: the admin API rejects an unauthenticated caller
-ok 54 - the admin API rejects an unauthenticated caller
+ok 55 - the admin API rejects an unauthenticated caller
   ---
-  duration_ms: 23.178861
+  duration_ms: 18.29352
   type: 'test'
   ...
 # Subtest: admin login, settings and gesture endpoints work
-ok 55 - admin login, settings and gesture endpoints work
+ok 56 - admin login, settings and gesture endpoints work
   ---
-  duration_ms: 26.066136
+  duration_ms: 21.389705
   type: 'test'
   ...
 # Subtest: test dialogue, test events, emergency stop and clear memory all do real work
-ok 56 - test dialogue, test events, emergency stop and clear memory all do real work
+ok 57 - test dialogue, test events, emergency stop and clear memory all do real work
   ---
-  duration_ms: 234.538937
+  duration_ms: 234.042745
   type: 'test'
   ...
 # Subtest: avatar proxy falls back to a generated SVG and unknown audio is 404
-ok 57 - avatar proxy falls back to a generated SVG and unknown audio is 404
+ok 58 - avatar proxy falls back to a generated SVG and unknown audio is 404
   ---
-  duration_ms: 13.116307
+  duration_ms: 8.797091
   type: 'test'
   ...
 # Subtest: the stage socket gets hello/state and admin-only messages are refused without the token
-ok 58 - the stage socket gets hello/state and admin-only messages are refused without the token
+ok 59 - the stage socket gets hello/state and admin-only messages are refused without the token
   ---
-  duration_ms: 1415.768929
+  duration_ms: 1409.839079
   type: 'test'
   ...
 # Subtest: the root route serves the stage (built dist or a build reminder)
-ok 59 - the root route serves the stage (built dist or a build reminder)
+ok 60 - the root route serves the stage (built dist or a build reminder)
   ---
-  duration_ms: 4.832262
+  duration_ms: 4.064329
   type: 'test'
   ...
 # Subtest: the Santa rig exposes every part the animator drives
-ok 60 - the Santa rig exposes every part the animator drives
+ok 61 - the Santa rig exposes every part the animator drives
   ---
-  duration_ms: 1.068727
+  duration_ms: 1.266037
   type: 'test'
   ...
 # Subtest: Santa stays inside an Android-friendly triangle budget
-ok 61 - Santa stays inside an Android-friendly triangle budget
+ok 62 - Santa stays inside an Android-friendly triangle budget
   ---
-  duration_ms: 0.378176
+  duration_ms: 0.435591
   type: 'test'
   ...
 # Subtest: the workshop builds its room, fire, tree, snow window and garland
-ok 62 - the workshop builds its room, fire, tree, snow window and garland
+ok 63 - the workshop builds its room, fire, tree, snow window and garland
   ---
-  duration_ms: 88.81917
+  duration_ms: 97.367956
   type: 'test'
   ...
 # Subtest: the stage camera keeps Santa framed from portrait to desktop
-ok 63 - the stage camera keeps Santa framed from portrait to desktop
+ok 64 - the stage camera keeps Santa framed from portrait to desktop
   ---
-  duration_ms: 1.287191
+  duration_ms: 1.662831
   type: 'test'
   ...
 # Subtest: blink, jaw and gestures actually move the rig
-ok 64 - blink, jaw and gestures actually move the rig
+ok 65 - blink, jaw and gestures actually move the rig
   ---
-  duration_ms: 8.48577
+  duration_ms: 12.38716
   type: 'test'
   ...
 # Subtest: reduced motion still animates the face but calms the body
-ok 65 - reduced motion still animates the face but calms the body
+ok 66 - reduced motion still animates the face but calms the body
   ---
-  duration_ms: 34.514062
+  duration_ms: 40.702941
   type: 'test'
   ...
 # Subtest: profile pictures are read from every shape the unofficial API returns
-ok 66 - profile pictures are read from every shape the unofficial API returns
+ok 67 - profile pictures are read from every shape the unofficial API returns
   ---
-  duration_ms: 1.448164
+  duration_ms: 2.15246
   type: 'test'
   ...
 # Subtest: usernames are accepted as @name or profile URLs, and junk is rejected
-ok 67 - usernames are accepted as @name or profile URLs, and junk is rejected
+ok 68 - usernames are accepted as @name or profile URLs, and junk is rejected
   ---
-  duration_ms: 0.541186
+  duration_ms: 0.700227
   type: 'test'
   ...
 # Subtest: real connector payloads map onto the game event shape
-ok 68 - real connector payloads map onto the game event shape
+ok 69 - real connector payloads map onto the game event shape
   ---
-  duration_ms: 0.960291
+  duration_ms: 1.24664
   type: 'test'
   ...
-# [15:57:21] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
+# [16:04:51] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
 # Subtest: connect / connected / disconnect lifecycle reaches the game exactly once per event
-ok 69 - connect / connected / disconnect lifecycle reaches the game exactly once per event
+ok 70 - connect / connected / disconnect lifecycle reaches the game exactly once per event
   ---
-  duration_ms: 21.468615
+  duration_ms: 22.460044
   type: 'test'
   ...
-# [15:57:21] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
-# [15:57:21] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
-# [15:57:21] ERROR tiktok: connect failed {"message":"user is offline"}
+# [16:04:51] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
+# [16:04:51] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
+# [16:04:51] ERROR tiktok: connect failed {"message":"user is offline"}
 # Subtest: an unexpected drop triggers a reconnect with the same username
-ok 70 - an unexpected drop triggers a reconnect with the same username
+ok 71 - an unexpected drop triggers a reconnect with the same username
   ---
-  duration_ms: 142.91375
+  duration_ms: 142.236577
   type: 'test'
   ...
 # Subtest: an offline room is reported in plain language, not as a stack trace
-ok 71 - an offline room is reported in plain language, not as a stack trace
+ok 72 - an offline room is reported in plain language, not as a stack trace
   ---
-  duration_ms: 1.662912
+  duration_ms: 1.564626
   type: 'test'
   ...
 # Subtest: invalid usernames never reach the network
-ok 72 - invalid usernames never reach the network
+ok 73 - invalid usernames never reach the network
   ---
-  duration_ms: 0.252716
+  duration_ms: 0.247219
   type: 'test'
   ...
-# [15:57:21] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
+# [16:04:51] INFO  tiktok: connected {"username":"santaclaus","roomId":"room-1"}
 # Subtest: connector v2.6 options are shaped the way the library expects
-ok 73 - connector v2.6 options are shaped the way the library expects
+ok 74 - connector v2.6 options are shaped the way the library expects
   ---
-  duration_ms: 22.943779
+  duration_ms: 21.977659
   type: 'test'
   ...
 # Subtest: the hidden attribute beats class display rules
-ok 74 - the hidden attribute beats class display rules
+ok 75 - the hidden attribute beats class display rules
   ---
-  duration_ms: 1.602158
+  duration_ms: 1.899045
   type: 'test'
   ...
 # Subtest: the fatal overlay is hidden by default and offers a reload
-ok 75 - the fatal overlay is hidden by default and offers a reload
+ok 76 - the fatal overlay is hidden by default and offers a reload
   ---
-  duration_ms: 1.940657
+  duration_ms: 2.139909
   type: 'test'
   ...
 # Subtest: the fatal message distinguishes WebGL 1 from WebGL 2
-ok 76 - the fatal message distinguishes WebGL 1 from WebGL 2
+ok 77 - the fatal message distinguishes WebGL 1 from WebGL 2
   ---
-  duration_ms: 0.384101
+  duration_ms: 0.402456
   type: 'test'
   ...
 # Subtest: nothing else in the stage markup is a hidden element styled with display
-ok 77 - nothing else in the stage markup is a hidden element styled with display
+ok 78 - nothing else in the stage markup is a hidden element styled with display
   ---
-  duration_ms: 0.880287
+  duration_ms: 0.864599
   type: 'test'
   ...
 # Subtest: the stage offers a way into the operator panel and a sound check
-ok 78 - the stage offers a way into the operator panel and a sound check
+ok 79 - the stage offers a way into the operator panel and a sound check
   ---
-  duration_ms: 0.473112
+  duration_ms: 0.468055
   type: 'test'
   ...
 # Subtest: the stage ships a sound self-test behind ?diag
-ok 79 - the stage ships a sound self-test behind ?diag
+ok 80 - the stage ships a sound self-test behind ?diag
   ---
-  duration_ms: 0.85031
+  duration_ms: 0.443876
   type: 'test'
   ...
-1..79
-# tests 79
+1..80
+# tests 80
 # suites 0
-# pass 79
+# pass 80
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 6881.672725
+# duration_ms 6741.898024

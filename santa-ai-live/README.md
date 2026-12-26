@@ -106,6 +106,9 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   the admin panel report whether this host can synthesise at all — with
   `?probe=1` doing a real synthesis, so a blocked Edge voice is visible instead of
   silent.
+- Voice lines are published under two addresses — `/tts/<hash>.mp3` and a
+  suffix-free `/api/audio?id=<hash>` — because some hosting proxies answer 403 to
+  media paths; the stage tries both, then a media element, then the device voice.
 - `?diag=1` on the stage URL opens an on-screen sound self-test (AudioContext
   state, server MP3 download + WebAudio decode, `<audio>` element, device voice,
   one real Santa line) — designed for phones without devtools. If WebAudio refuses
@@ -176,7 +179,7 @@ santa-ai-live/
 │   └── admin.js       operator panel
 ├── public/assets/     viseme model + license, reference photo
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (79 tests)
+├── tests/             node:test suites (80 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

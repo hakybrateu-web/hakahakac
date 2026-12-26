@@ -5,6 +5,7 @@
 // browser only renders what this module decides, so a slow phone never changes
 // who gets thanked or what Santa remembers.
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { checkComment, sanitizeName, safeAvatarUrl } from './moderation.js';
 import { createDialogue, classify } from './dialogue.js';
 import { speakable } from './moderation.js';
@@ -284,6 +285,13 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (myEpoch !== epoch || (!settings.aiEnabled && chosen.kind !== 'test')) return;
 
     const durationMs = Math.max(1200, audioMeta?.estimateMs || estimateMs(chosen.text));
+    // Same bytes under a suffix-free URL: some hosts' proxies answer 403 to .mp3
+    // even though the app would serve it, so the stage gets a second address.
+    const audioAlt = audioUrl
+      ? audioMeta?.file
+        ? `/api/audio?id=${path.basename(audioMeta.file, '.mp3')}`
+        : audioUrl.replace(/^\/tts\//, '/api/audio?id=').replace(/\.mp3$/, '')
+      : null;
     speaking = { id, text: chosen.text, viewerId: chosen.viewer?.uniqueId || null, until: Date.now() + durationMs + 6000 };
     stats.spoken++;
     broadcast({
@@ -292,6 +300,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         id,
         text: chosen.text,
         audioUrl,
+        audioAlt,
         estimatedMs: durationMs,
         voice: settings.voiceName || null,
         rate: settings.rate,

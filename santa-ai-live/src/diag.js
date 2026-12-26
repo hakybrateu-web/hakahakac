@@ -72,17 +72,29 @@ export function mountDiag({ voice, music, speakTest }) {
       log('no MP3 to test — ' + (data.tts?.lastError || 'unknown error'));
       return null;
     }
-    const res = await fetch(probe.url, { cache: 'no-store' });
-    const buf = await res.arrayBuffer();
-    log(`GET ${probe.url}: HTTP ${res.status}, ${buf.byteLength} bytes, ${res.headers.get('content-type')}`);
-    if (!decode) return { url: probe.url, buf };
+    if (probe.self) log(`server-side self fetch: HTTP ${probe.self.status}, ${probe.self.bytes ?? 0} bytes`);
+    if (probe.public) log(`server-side public fetch: HTTP ${probe.public.status}, ${probe.public.bytes ?? 0} bytes`);
+    let usedUrl = probe.url;
+    let buf = null;
+    for (const url of [probe.url, probe.altUrl].filter(Boolean)) {
+      const res = await fetch(url, { cache: 'no-store' });
+      const body = await res.arrayBuffer();
+      log(`GET ${url}: HTTP ${res.status}, ${body.byteLength} bytes, ${res.headers.get('content-type')}`);
+      if (res.ok && body.byteLength > 0) {
+        usedUrl = url;
+        buf = body;
+        break;
+      }
+    }
+    if (!buf) return null;
+    if (!decode) return { url: usedUrl, buf };
     try {
       const audio = await voice.ctx.decodeAudioData(buf.slice(0));
       log(`decodeAudioData: OK · ${audio.duration.toFixed(2)} s @ ${audio.sampleRate} Hz (${Math.round(performance.now() - t0)} ms)`);
     } catch (err) {
       log(`decodeAudioData: FAILED · ${err.message}`);
     }
-    return { url: probe.url, buf };
+    return { url: usedUrl, buf };
   }
 
   box.addEventListener('click', async (e) => {

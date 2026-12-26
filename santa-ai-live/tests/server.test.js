@@ -64,6 +64,32 @@ test('the public voice diagnostics describe the TTS engine without leaking secre
   assert.ok(!('token' in body.tts), 'the status must not contain credentials');
 });
 
+test('the TTS audio is served under both addresses, with a real body', async () => {
+  const fsMod = await import('node:fs');
+  const pathMod = await import('node:path');
+  const cryptoMod = await import('node:crypto');
+  const hash = cryptoMod.createHash('sha1').update('test-audio').digest('hex').slice(0, 20);
+  const dir = pathMod.resolve('.', 'data', 'tts-cache');
+  fsMod.mkdirSync(dir, { recursive: true });
+  const file = pathMod.join(dir, hash + '.mp3');
+  const body = Buffer.alloc(2048, 0x55);
+  fsMod.writeFileSync(file, body);
+  try {
+    for (const url of [`/tts/${hash}.mp3`, `/api/audio?id=${hash}`, `/api/audio/${hash}.mp3`]) {
+      const res = await api(url);
+      assert.equal(res.status, 200, url);
+      assert.equal(res.headers.get('content-type'), 'audio/mpeg', url);
+      const bytes = Buffer.from(await res.arrayBuffer());
+      assert.equal(bytes.length, body.length, url);
+      assert.equal(res.headers.get('content-length'), String(body.length), `${url} must send Content-Length`);
+    }
+    assert.equal((await api('/tts/not-a-hash.mp3')).status, 404);
+    assert.equal((await api('/api/audio?id=zzz')).status, 404);
+  } finally {
+    fsMod.rmSync(file, { force: true });
+  }
+});
+
 test('the admin API rejects an unauthenticated caller', async () => {
   const res = await api('/api/admin/settings', { method: 'POST', body: { aiEnabled: false } });
   assert.equal(res.status, 401);
