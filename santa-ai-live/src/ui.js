@@ -217,18 +217,19 @@ export function createUi({ onMute } = {}) {
   /** Diff the server feed and append new rows. */
   function syncFeed(feed) {
     if (!Array.isArray(feed)) return;
-    const fresh = feed.filter((f) => f.id > lastFeedId && f.kind !== 'join' && f.kind !== 'follow' && f.kind !== 'share' && f.kind !== 'subscribe' && f.kind !== 'gift');
-    if (!fresh.length) {
-      if (feed.length) lastFeedId = Math.max(lastFeedId, feed[feed.length - 1].id);
-      return;
-    }
+    const fresh = feed.filter((f) => f.id > lastFeedId);
     for (const item of fresh) {
-      els.chat.append(feedRow(item));
       lastFeedId = Math.max(lastFeedId, item.id);
+      if (item.kind === 'join') {
+        // Cards are for the moment someone arrives, not for a replayed backlog.
+        if (Date.now() - (item.ts || 0) < 20000) addJoin(item.viewer);
+        continue;
+      }
+      if (item.kind === 'gift') continue; // the gift-burst card already shows it
+      els.chat.append(feedRow(item));
     }
-    while (els.chat.children.length > 6) els.chat.firstChild.remove();
-    // event-only rows still move the cursor forward
-    lastFeedId = Math.max(lastFeedId, feed[feed.length - 1]?.id || 0);
+    if (fresh.length) while (els.chat.children.length > 6) els.chat.firstChild.remove();
+    if (feed.length) lastFeedId = Math.max(lastFeedId, feed[feed.length - 1].id || 0);
   }
 
   function showCaption(text, { durationMs = 5000 } = {}) {
