@@ -157,7 +157,7 @@ const voice = new VoicePlayer({
     clearTimeout(ackTimers.get(key));
     ackTimers.delete(key);
     setTimeout(() => acked.delete(key), 8000);
-    if (engine) ui.setTicker(`Santa spoke with the ${engine === 'audio' || engine === 'server-voice' ? 'workshop voice' : engine === 'browser' ? 'device voice' : 'captions'}.`);
+    if (engine) ui.setTicker(`Santa spoke with the ${engine === 'audio' || engine === 'server-voice' || engine === 'audio-element' ? 'workshop voice' : engine === 'browser' ? 'device voice' : 'captions'}.`);
     if (engine === 'silent' && !warnedSilent) {
       warnedSilent = true;
       ui.toast('Santa has no voice on this device — showing captions. Tap TEST to check the speaker.', 5200);
@@ -396,6 +396,13 @@ window.addEventListener('storage', () => {
     voice.setVoice(next.voiceName);
   }
 });
+
+// `?diag=1` opens an on-screen sound self-test (no devtools needed on a phone).
+if (new URLSearchParams(location.search).has('diag')) {
+  import('./diag.js')
+    .then(({ mountDiag }) => mountDiag({ voice, music, speakTest: () => ui.els.soundTestBtn?.click() }))
+    .catch((err) => console.warn('[diag] could not mount', err));
+}
 
 // Expose a tiny debug surface for the test suite (read-only).
 window.__SANTA__ = {

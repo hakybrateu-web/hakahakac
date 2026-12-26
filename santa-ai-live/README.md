@@ -106,6 +106,11 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   the admin panel report whether this host can synthesise at all — with
   `?probe=1` doing a real synthesis, so a blocked Edge voice is visible instead of
   silent.
+- `?diag=1` on the stage URL opens an on-screen sound self-test (AudioContext
+  state, server MP3 download + WebAudio decode, `<audio>` element, device voice,
+  one real Santa line) — designed for phones without devtools. If WebAudio refuses
+  a valid MP3, playback automatically falls back to a media element that still
+  drives the mouth through an analyser.
 
 **3D stage** (`src/scene.js`, `src/santa/*`)
 - Santa: coat, fur, beard with scalloped curls, glasses, eyes with lids, jaw,
@@ -171,7 +176,7 @@ santa-ai-live/
 │   └── admin.js       operator panel
 ├── public/assets/     viseme model + license, reference photo
 ├── scripts/           dev runner, CPU preview renderer
-├── tests/             node:test suites (78 tests)
+├── tests/             node:test suites (79 tests)
 ├── docs/              setup, deployment, testing, licenses, reuse inventory
 ├── dist/              built stage (regenerate with npm run build)
 ├── admin.html, index.html, vite.config.js

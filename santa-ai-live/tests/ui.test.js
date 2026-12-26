@@ -55,3 +55,14 @@ test('the stage offers a way into the operator panel and a sound check', () => {
   assert.match(html, /id="soundTestBtn"/, 'the stage needs a sound test button');
   assert.match(read('src/main.js'), /onSoundTest/, 'the sound test button must be wired up');
 });
+
+test('the stage ships a sound self-test behind ?diag', () => {
+  const main = read('src/main.js');
+  assert.match(main, /new URLSearchParams\(location\.search\)\.has\('diag'\)/);
+  assert.match(main, /mountDiag/);
+  const diag = read('src/diag.js');
+  assert.match(diag, /decodeAudioData/, 'the diagnostic must test WebAudio decoding');
+  assert.match(diag, /new Audio\(/, 'the diagnostic must test plain media element playback');
+  assert.match(diag, /speechSynthesis/, 'the diagnostic must test the device voice');
+  assert.match(diag, /api\/tts-status\?probe=1/, 'the diagnostic must probe the server voice');
+});
