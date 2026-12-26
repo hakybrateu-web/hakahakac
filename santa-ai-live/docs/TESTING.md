@@ -20,14 +20,14 @@ that renders the same scene graph to PNG (`docs/renders/*.png`). Those previews
 ignore textures, shadows and tone mapping; they prove composition and silhouette,
 not final lighting.
 
-## 2. Automated test suite — 124 tests, all passing
+## 2. Automated test suite — 125 tests, all passing
 
 ```bash
 npm test
-# tests 124
-# pass 124
+# tests 125
+# pass 125
 # fail 0
-# duration_ms 8592
+# duration_ms 8397
 ```
 
 Raw output: [`docs/test-run.txt`](test-run.txt).
@@ -43,7 +43,7 @@ Raw output: [`docs/test-run.txt`](test-run.txt).
 | `tests/tiktok.test.js` | 11 | Real payload mapping (chat/gift/member/social/follow/share/like/roomUser/streamEnd); profile-picture shapes; username parsing; connect → connected → disconnect; reconnect after a drop; friendly offline error; v2.6 session/signing options; invalid username never hits the network |
 | `tests/lipsync.test.js` | 6 | The 1 MB viseme model parses (16 kHz, 80 mels, 22 classes); detector emits ordered viseme events from synthetic audio; text timeline ordering and rate scaling; coarticulation weights bounded; Oculus → rig mapping |
 | `tests/llm.test.js` | 5 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies |
-| `tests/server.test.js` | 10 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`, public `/api/tts-status`; TTS audio served with a real body and Content-Length under `/tts/<hash>.mp3` and `/api/audio` (404 for junk); the one-tap voice test answers with a real line or an honest no; unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
+| `tests/server.test.js` | 11 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`, public `/api/tts-status`; TTS audio served with a real body and Content-Length under `/tts/<hash>.mp3` and `/api/audio` (404 for junk); the one-tap voice test answers with a real line or an honest no, and can test the Serbian voice separately (`?lang=sr`); unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
 | `tests/ui.test.js` | 11 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display`; the stage exposes the operator panel and a sound test; the `?diag=1` sound self-test covers decode, media element, device voice and the server probe; the stage exposes a password-free TikTok connect sheet; the operator panel always offers a way back to Santa, and TEST uses the server voice; the call to action sits in the right corner, not over Santa's face |
 | `tests/music.test.js` | 10 | Bell frequencies follow equal temperament from C5; chords wrap the four-chord progression; the melody wraps and never repeats the same step; bell scheduling is ordered, gap-correct and bounded; the ambience stays inert until a gesture unlocks it; event cues are short, ascending, quiet and silent before the audio context exists |
 | `tests/stage.test.js` | 7 | Rig exposes jaw/eyes/lids/brows/arms; Santa 35,736 triangles and workshop 27,212 (full scene ~63 k); exactly one shadow-casting light; camera framing at 9:16, 3:4, 16:9 keeps Santa fully in frame; jaw, blink and gestures move the rig; reduced motion stays finite; a NaN mouth value can never freeze or warp the face |
@@ -146,6 +146,9 @@ Run these in order on a phone and a laptop. Each line is an observable result.
 - **Real-time GPU rendering and animation smoothness**, including shadow quality and
   the automatic downgrade, because no browser/GPU exists here.
 - **Audio decoding and lip-sync against a real Edge MP3**, for the same reason.
+- **The Serbian voice over the network.** `/api/voice-test?lang=sr` is the check to
+  run on the deployment; in this sandbox Edge TTS is unreachable, so only the
+  routing (voice, language, cache key) is covered by tests.
 - **OBS browser-source capture** (documented, not executed).
 - **The Docker image build** — no Docker daemon exists in the sandbox; the
   Dockerfile follows the same `npm ci` / `npm run build` steps that were tested.

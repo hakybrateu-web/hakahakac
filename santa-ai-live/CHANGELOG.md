@@ -24,6 +24,10 @@ circuit breaker.
 bottom-right corner instead of across Santa's face, and the chat feed stops
 short of that corner.
 
+**The Serbian voice can be checked on the deployment.** `/api/voice-test?lang=sr`
+synthesizes a Serbian sample with `sr-RS-NicholasNeural`, so "is the Serbian
+voice really working here?" has a real answer instead of a guess.
+
 **Small fixes.** `settings.version` reports the real package version, the
 understanding test expects a Serbian age in Serbian ("devet"), and there are new
 language tests for detection, replies, gift language and voice selection.

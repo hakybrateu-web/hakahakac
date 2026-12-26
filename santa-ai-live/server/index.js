@@ -227,12 +227,17 @@ function fallbackAvatar(name) {
 app.get('/api/voice-test', async (req, res) => {
   const ip = req.ip || 'unknown';
   if (!limit('voice-test:' + ip, 10, 60000)) return res.status(429).json({ ok: false, error: 'too_many_requests' });
+  const lang = req.query.lang === 'sr' ? 'sr' : 'en';
   try {
-    const entry = await tts.synthesize('Ho ho ho! Testing, one, two, three.');
-    if (!entry) return res.json({ ok: true, voice: false, tts: tts.status() });
+    // ?lang=sr checks the Serbian voice, so a deployment can prove that Serbian
+    // lines are really spoken by sr-RS-NicholasNeural and not by the English one.
+    const text = lang === 'sr' ? 'Zdravo! Ho ho ho, evo mene, deda Mraz.' : 'Ho ho ho! Testing, one, two, three.';
+    const entry = await tts.synthesize(text, { lang });
+    if (!entry) return res.json({ ok: true, voice: false, lang, tts: tts.status() });
     res.json({
       ok: true,
       voice: true,
+      lang,
       url: entry.url,
       altUrl: `/api/audio?id=${path.basename(entry.file, '.mp3')}`,
       estimateMs: entry.estimateMs,

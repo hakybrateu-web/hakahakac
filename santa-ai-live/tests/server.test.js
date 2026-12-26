@@ -104,6 +104,17 @@ test('the one-tap voice test endpoint reports a real line or an honest no', asyn
   }
 });
 
+test('the voice test can check the Serbian voice separately', async () => {
+  const res = await api('/api/voice-test?lang=sr');
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.lang, 'sr', 'the endpoint must say which language it tested');
+  assert.equal(typeof body.voice, 'boolean');
+  if (body.voice) assert.match(body.url, /^\/tts\/[a-f0-9]{20}\.mp3$/);
+  else assert.ok(body.tts, 'a no must still explain the engine state');
+});
+
 test('with no ADMIN_TOKEN configured the operator API is open (no password)', async () => {
   const { config } = await import('../server/config.js');
   assert.equal(config.adminToken, '', 'the test run must not have a password configured');
