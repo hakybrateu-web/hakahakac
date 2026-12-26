@@ -47,6 +47,7 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     joinLayer: $('joinLayer'),
     giftLayer: $('giftLayer'),
     caption: $('caption'),
+    cta: $('santaCta'),
     captionText: $('captionText'),
     chat: $('chat'),
     statViewers: $('statViewers'),
@@ -172,11 +173,11 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     card.append(avatar(viewer?.avatar, name), Object.assign(document.createElement('span'), {}));
     card.lastChild.innerHTML = `<b>${escapeHtml(name)}</b> ${viewer?.returning ? 'came back' : 'joined'}`;
     els.joinLayer.append(card);
-    while (els.joinLayer.children.length > 3) els.joinLayer.firstChild.remove();
+    while (els.joinLayer.children.length > 2) els.joinLayer.firstChild.remove();
     setTimeout(() => {
       card.classList.add('out');
       setTimeout(() => card.remove(), 520);
-    }, 4200);
+    }, 3400);
   }
 
   function addGift({ giftName, count, coins, viewer }) {
@@ -278,9 +279,12 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
         continue;
       }
       if (item.kind === 'gift') continue; // the gift-burst card already shows it
+      // Santa's words belong to the caption and the ticker. Keeping them out of
+      // the chat column is what makes the left side read as viewer comments.
+      if (item.kind === 'santa' || item.kind === 'santa-caption') continue;
       els.chat.append(feedRow(item));
     }
-    if (fresh.length) while (els.chat.children.length > 6) els.chat.firstChild.remove();
+    if (fresh.length) while (els.chat.children.length > 5) els.chat.firstChild.remove();
     if (feed.length) lastFeedId = Math.max(lastFeedId, feed[feed.length - 1].id || 0);
   }
 
@@ -288,6 +292,7 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     clearTimeout(captionTimer);
     els.caption.hidden = false;
     els.caption.classList.remove('hide');
+    els.cta?.classList.add('is-away');
     els.captionText.textContent = text;
     els.captionText.classList.toggle('long', text.length > 150);
     captionTimer = setTimeout(() => hideCaption(), Math.max(2500, durationMs));
@@ -295,6 +300,7 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
 
   function hideCaption() {
     els.caption.classList.add('hide');
+    els.cta?.classList.remove('is-away');
     captionTimer = setTimeout(() => {
       els.caption.hidden = true;
     }, 400);

@@ -77,8 +77,15 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Director** (`server/game.js`)
 - Server-authoritative queue: priority + pacing, so the browser can be slow without
   changing who is thanked.
-- Chat: one global reply every 6.5 s and one reply per viewer every 22 s; gift
-  streaks are merged; like bursts are aggregated.
+- **Comments arrive in windows, not one by one.** Every comment is shown in the
+  chat column, but Santa is presented with the room every 10 s
+  (`COMMENT_WINDOW_MS`): he answers **one** comment per window — a real question
+  about something he knows beats a plain "hi", the freshest comment wins ties,
+  and a viewer he just answered waits 22 s. A comment with nothing to answer is
+  never spoken, and a busy queue is never stacked.
+- **No gibberish.** Numbers, keyboard mash and username-plus-digits spam are
+  shown in chat but never read back; insults get a warm comeback instead of being
+  repeated; only readable questions are quoted in an honest "I do not know".
 - **Santa speaks only for comments and gifts** — nothing else, ever. Joins,
   follows, shares, subscribes and likes update the stage and the counters but are
   never spoken, and there are no idle or unprompted lines. A comment that has no
@@ -158,8 +165,10 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
 - Full-screen 9:16, safe-area aware, no black bars.
 - A gold call to action in the bottom-right corner — **TALK TO SANTA, ASK HIM
-  ANYTHING!** — so viewers know the way in is a comment, while Santa's face stays
-  clear.
+  ANYTHING!** — that steps aside while a caption is on screen, so neither Santa's
+  face nor his words are ever covered. Join cards are small pills (two at a time),
+  and the left column is viewer comments only; Santa's lines live in the caption
+  and the ticker.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
   join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
   mute and sound test, plus a **TikTok** button that opens a username sheet with

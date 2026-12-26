@@ -69,6 +69,9 @@ test('with a local model attached, unknown questions use it and fall back safely
       replyCooldownMs: 0,
       chatReplyCooldownMs: 0,
       perViewerChatCooldownMs: 0,
+      commentWindowMs: 40,
+      commentStaleMs: 30000,
+      commentBufferMax: 20,
       idleMinMs: 1e9,
       idleMaxMs: 1e9,
       timings: { ...baseConfig.timings, tickMs: 15, joinBatchMs: 20 },
@@ -84,7 +87,7 @@ test('with a local model attached, unknown questions use it and fall back safely
 
   const first = makeGame(async () => 'A sleigh full of cocoa, just for you.');
   first.game.ingest({ type: 'chat', user: { uniqueId: 'a', nickname: 'Ana' }, text: 'what is waiting for me tonight?' });
-  await new Promise((r) => setTimeout(r, 250));
+  await new Promise((r) => setTimeout(r, 320));
   const speak = first.sent.filter((m) => m.t === 'speak').map((m) => m.data);
   assert.equal(speak.length, 1);
   assert.match(speak[0].text, /cocoa/);
@@ -92,7 +95,7 @@ test('with a local model attached, unknown questions use it and fall back safely
 
   const second = makeGame(async () => null);
   second.game.ingest({ type: 'chat', user: { uniqueId: 'b', nickname: 'Bob' }, text: 'what is the meaning of the universe?' });
-  await new Promise((r) => setTimeout(r, 250));
+  await new Promise((r) => setTimeout(r, 320));
   const fallback = second.sent.filter((m) => m.t === 'speak').map((m) => m.data);
   assert.equal(fallback.length, 1, 'curated reply still answers');
   assert.ok(fallback[0].text.length > 20);

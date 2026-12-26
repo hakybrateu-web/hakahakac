@@ -94,6 +94,37 @@ test('Serbian comments are answered in Serbian first, then English', () => {
   assert.match(d.forChat(viewer, 'volim te', {}).text, /volim|Volim/);
 });
 
+test('gibberish is recognised as gibberish, and insults as rudeness', () => {
+  for (const junk of ['AAAAAAAAAAAA', '1234567890', 'scarface2 2 1 8 1 9 ko ovog gifta da mi je,', '!!!!!!!!!!']) {
+    assert.equal(analyzeComment(junk).meaningful, false, `"${junk}" is noise`);
+    assert.equal(analyzeComment(junk).quotable, false, `"${junk}" must never be quoted back`);
+  }
+  for (const insult of ['BLED SI KO KAČKAVALJ', 'glup si', 'sram te bilo', 'mrs u pm']) {
+    assert.equal(analyzeComment(insult).social, 'rude', `"${insult}" is rudeness, not a question`);
+  }
+  assert.equal(analyzeComment('koji je glavni grad Perua?').quotable, true, 'a real question is quotable');
+});
+
+test('Serbian questions about Santa land on the right subject', () => {
+  const cases = {
+    'odakle si': 'workshop',
+    'jel stvaran': 'santa_real',
+    'ko si ti': 'name',
+    'imas li zenu': 'mrs_claus',
+    'jel imas bracu': 'family',
+    'kako letis': 'sleigh',
+    'jel ides u skolu': 'school',
+    'sta radis': 'smalltalk',
+    'jesi li umoran': 'sleep',
+    'sta si mi doneo': 'gift',
+  };
+  for (const [text, expected] of Object.entries(cases)) {
+    const a = analyzeComment(text);
+    assert.equal(a.lang, 'sr', `"${text}" must be Serbian`);
+    assert.ok(a.topics[0] === expected || a.social === expected, `"${text}" → ${a.topics[0] || a.social}, expected ${expected}`);
+  }
+});
+
 test('classify keeps the legacy intent vocabulary used by the memory store', () => {
   assert.equal(classify('are you real?').intent, 'santa_real');
   assert.equal(classify('i want a ps5 for christmas').intent, 'wish');

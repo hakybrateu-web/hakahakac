@@ -72,6 +72,9 @@ a working default; the game starts with no `.env` at all.
 | `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
 | `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
 | `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
+| `COMMENT_WINDOW_MS` | `10000` | How often the collected comments are presented to Santa (one answer per window) |
+| `COMMENT_STALE_MS` | `45000` | A comment older than this is dropped instead of answered late |
+| `COMMENT_BUFFER_MAX` | `60` | Memory cap for the waiting comments |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
 | `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
 | `TTS_VOICE_SR` | `sr-RS-NicholasNeural` | Voice for Serbian replies. Serbian has two Edge voices: `sr-RS-NicholasNeural` (male) and `sr-RS-SophieNeural` (female) |

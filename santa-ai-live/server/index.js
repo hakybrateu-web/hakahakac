@@ -327,7 +327,13 @@ if (fs.existsSync(dist)) {
     express.static(dist, {
       maxAge: '1h',
       setHeaders(res, file) {
-        if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        // Vite fingerprints everything under /assets, so a phone can keep those
+        // files for a year: the first load is the only one that pays for them.
+        if (file.includes(path.sep + 'assets' + path.sep)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (file.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
       },
     }),
   );

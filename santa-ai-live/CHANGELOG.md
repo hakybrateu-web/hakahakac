@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.4.0 — he reads the room every ten seconds
+
+**Comments are presented in windows, not one reply per comment.** Every comment
+still appears in the chat column, but Santa now answers **one comment per 10 s
+window** (`COMMENT_WINDOW_MS`). A real question about something he knows wins the
+window; the freshest comment breaks ties; a viewer he just answered waits 22 s;
+the operator's test comment is heard immediately. Nothing is stacked, and a
+comment with nothing to answer is never spoken.
+
+**No more gibberish.** The cause was the honest "I do not know" line quoting
+whatever was typed — including usernames with digits, keyboard mash and insults.
+Now:
+- numbers, tag spam and mash (`scarface2 2 1 8 1 9 …`, `AAAAAAAA`, `1234567890`)
+  are shown in chat but never spoken,
+- only readable questions are quoted back (no URLs, no walls of digits),
+- insults (`BLED SI KO KAČKAVALJ`, `glup si`, `mrs` …) are classified as rudeness
+  and answered with the warm comeback instead of being repeated,
+- short vague questions ("sta je ovo") get silence instead of a pretend answer.
+
+**The brain knows more Serbian.** New subjects so common questions stop falling
+into "I don't know": `odakle si`, `jel stvaran`, `ko si ti`, `imas li zenu`,
+`jel imas bracu`, `kako letis`, `jel ides u skolu`, `sta radis`, `jesi li umoran`,
+`sta si mi doneo` — plus the Serbian hints so they are answered in Serbian.
+
+**The stage is calmer.** Santa's replies no longer duplicate themselves in the
+left chat column (they live in the caption and the ticker); the column is viewer
+comments only and keeps five rows. Join cards are half the size, two at a time,
+gone after 3.4 s. The call-to-action pill is smaller and steps aside while a
+caption is on screen, so the two can never overlap.
+
+**Faster repeat loads.** Everything Vite emits under `/assets` is fingerprinted,
+so it is now served `immutable` for a year; the stage HTML stays `no-cache` and a
+deploy is picked up immediately. `settings.version` and the admin panel report
+the real version.
+
+**Tests.** 134 tests, all passing, including new ones for comment windows, junk
+silence, insult handling, the test-comment shortcut, the Serbian subject coverage
+and the asset cache headers.
+
 ## 1.3.1 — he answers in your language
 
 **Serbian comments get Serbian answers.** `server/serbian.js` holds a full set of

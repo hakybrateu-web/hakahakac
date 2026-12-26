@@ -76,6 +76,13 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     return { text: speakable(text, config?.maxLineChars ?? 240, { lang }), lang, mood, gesture, priority };
   }
 
+  // TikTok nicknames are typed in lower case; Santa says them as names.
+  function friendlyName(raw) {
+    const name = String(raw || '').trim();
+    if (!name) return 'friend';
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
   const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   function numberWord(value) {
     const n = Number(value);
@@ -114,7 +121,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
   function forEvent(kind, viewer, payload = {}, opts = {}) {
     if (kind !== 'gift') return null;
     const lang = viewer?.memory?.lang === 'sr' ? 'sr' : 'en';
-    const ctx = { name: viewer?.sayName || viewer?.displayName || 'friend', gift: payload.giftName || 'gift', count: payload.count || 1, coins: payload.coins || 0 };
+    const ctx = { name: friendlyName(viewer?.sayName || viewer?.displayName || 'friend'), gift: payload.giftName || 'gift', count: payload.count || 1, coins: payload.coins || 0 };
     const busy = !!opts.busy;
     if (lang === 'sr') {
       const streak = ctx.count > 1 && (!busy || ctx.coins >= 100);
@@ -167,7 +174,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
   };
 
   function forChat(viewer, text, meta = {}) {
-    const name = viewer.sayName || viewer.displayName || 'friend';
+    const name = friendlyName(viewer.sayName || viewer.displayName || 'friend');
     const ctx = { name, now: new Date(now()) };
     const a = analyzeComment(text);
     const sr = a.lang === 'sr';
@@ -175,6 +182,9 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     const social = (key) => (sr ? SOCIAL_SR[key] : EN_SOCIAL[key] || L.RUDE);
     const reply = (core, opts = {}) => chatReply(viewer, core, { ...opts, lang });
 
+    if (!meta.safeOnly && !a.social && !a.topics.length && !a.statedName && !a.statedAge && !a.meaningful) {
+      return null;
+    }
     if (meta.safeOnly) {
       return reply(pick(sr ? SAFE_SR : L.SAFE_TOPIC, ctx), { mood: 'thoughtful', gesture: 'think', priority: 64, askChance: 0 });
     }
@@ -235,8 +245,11 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
       return reply(answer, { mood: 'warm', gesture: 'talk', priority: a.isQuestion ? 76 : 68, ask, askChance: 0.28 });
     }
 
-    // 3. A question outside the workshop: say so, quoting what was asked.
-    if (a.isQuestion) {
+    // 3. A question outside the workshop: say so, quoting what was asked - but
+    // only when the comment is a readable sentence. Reading a username with
+    // digits or a keyboard mash back to the stream is what sounded like
+    // gibberish, so those are left alone instead.
+    if (a.isQuestion && a.quotable && a.words >= 3 && a.keyword) {
       const quote = quoteSnippet(text);
       const pool = sr ? UNKNOWN_SR : UNKNOWN_QUESTION;
       return reply(pick(pool, { name, quote }), {

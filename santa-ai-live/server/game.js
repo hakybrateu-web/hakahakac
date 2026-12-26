@@ -93,6 +93,9 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   let speaking = null; // { id, text, viewerId, until }
   let lastSpeechEnd = 0;
   let lastChatReply = 0;
+  // Comments are collected here and presented to Santa in windows, so he reads
+  // the room every ~10 s instead of answering every single message.
+  const commentBuffer = [];
   let lastGiftAt = 0;
   let lastStateAt = 0;
   let seq = 0;
@@ -340,6 +343,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   function emergencyStop() {
     epoch++;
     queue.length = 0;
+    commentBuffer.length = 0; // comments waiting for their window go too
     speaking = null;
     lastSpeechEnd = Date.now();
     broadcast({ t: 'speech-cancel', data: { reason: 'emergency' } });
@@ -492,25 +496,21 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         const line = dialogue.forChat(viewer, verdict.text, verdict);
         // Remember the language of the last comment: gift thank-yous answer in it.
         if (line?.lang) viewer.memory.lang = line.lang;
-        const askModel = llm && llm.enabled && (intent === 'unknown' || intent === 'question') && !verdict.safeOnly && !verdict.noRepeat;
-        if (askModel) {
-          // The curated library is the fallback, so a sleeping Ollama never mutes Santa.
-          const myEpoch = epoch;
-          llm
-            .reply({ text: verdict.text, name: viewer.sayName || viewer.displayName, memory: { ...viewer, lastTopic: viewer.memory.lastTopic } })
-            .then((answer) => {
-              if (myEpoch !== epoch || !settings.aiEnabled) return;
-              if (answer) {
-                enqueue({ text: answer, lang: 'en', mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test, source: 'local-llm' });
-                emitState(true);
-              } else if (line) {
-                enqueue({ ...line, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test });
-                emitState(true);
-              }
-            })
-            .catch(() => {});
-        } else if (line) {
-          enqueue({ ...line, kind: 'chat', viewer: mini(viewer), viewerLabel: viewer.displayName, test: evt.test });
+        if (line) {
+          commentBuffer.push({
+            viewer,
+            mini: mini(viewer),
+            text: verdict.text,
+            line,
+            intent,
+            safeOnly: !!verdict.safeOnly,
+            noRepeat: !!verdict.noRepeat,
+            at: Date.now(),
+            test: !!evt.test,
+          });
+          if (commentBuffer.length > config.commentBufferMax) commentBuffer.shift();
+          // The operator's own test comment should not wait for the next window.
+          if (evt.test) presentComments();
         }
       }
       emitState();
@@ -529,6 +529,74 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       returning: v.returning,
     };
   }
+
+  /**
+   * One comment per window, chosen the way a host scans chat: a real question
+   * about something he knows beats a plain "hi", the freshest wins ties, and a
+   * viewer who was just answered waits.
+   */
+  function pickComment(now) {
+    while (commentBuffer.length && now - commentBuffer[0].at > config.commentStaleMs) commentBuffer.shift();
+    let best = -1;
+    let bestScore = -Infinity;
+    for (let i = 0; i < commentBuffer.length; i++) {
+      const entry = commentBuffer[i];
+      const id = entry.viewer.uniqueId;
+      if (now - (cooldowns.get(id) || 0) < config.perViewerChatCooldownMs) continue;
+      const line = entry.line;
+      let score = line.priority || 70;
+      score += Math.max(0, 12 - (now - entry.at) / 1000); // fresh comments win
+      if (line.ask || (line.text || '').includes('?')) score += 1;
+      if (entry.test) score += 30; // the operator's own test comment must be heard
+      if (score > bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Present the room to Santa every `commentWindowMs`. Nothing is queued for a
+   * silent comment, and a busy queue is left alone so replies never stack up.
+   */
+  function presentComments() {
+    if (!settings.aiEnabled || !commentBuffer.length) return;
+    if (queue.some((q) => q.kind === 'chat')) return; // one comment line at a time
+    const now = Date.now();
+    const index = pickComment(now);
+    if (index < 0) return;
+    const [entry] = commentBuffer.splice(index, 1);
+    const { viewer, line, text, intent } = entry;
+    const meta = { viewer: entry.mini, viewerLabel: viewer.displayName, test: entry.test };
+    const askModel =
+      llm && llm.enabled && (intent === 'unknown' || intent === 'question') && !entry.safeOnly && !entry.noRepeat;
+    if (askModel) {
+      // The curated library is the fallback, so a sleeping Ollama never mutes Santa.
+      const myEpoch = epoch;
+      llm
+        .reply({ text, name: viewer.sayName || viewer.displayName, memory: { ...viewer, lastTopic: viewer.memory.lastTopic } })
+        .then((answer) => {
+          if (myEpoch !== epoch || !settings.aiEnabled) return;
+          enqueue(answer ? { text: answer, lang: 'en', mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', ...meta, source: 'local-llm' } : { ...line, kind: 'chat', ...meta });
+          emitState(true);
+        })
+        .catch(() => {
+          enqueue({ ...line, kind: 'chat', ...meta });
+        });
+      return;
+    }
+    enqueue({ ...line, kind: 'chat', ...meta });
+  }
+
+  const commentClock = setInterval(() => {
+    try {
+      presentComments();
+    } catch (err) {
+      logger.error('game', 'comment window failed', { error: String(err && err.message) });
+    }
+  }, Math.max(100, config.commentWindowMs));
+  commentClock.unref?.();
 
   // -------------------------------------------------------------------- clock
   function tick() {
@@ -618,6 +686,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       cooldowns.clear();
       feed.length = 0;
       queue.length = 0;
+      commentBuffer.length = 0;
       for (const t of timers) clearTimeout(t);
       timers.clear();
       pendingGift.clear();
@@ -632,6 +701,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     },
     stop() {
       clearInterval(clock);
+      clearInterval(commentClock);
       for (const t of timers) clearTimeout(t);
       timers.clear();
     },
