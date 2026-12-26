@@ -80,7 +80,7 @@ weights onto the procedural jaw, lips, tongue and brows. The coarticulation laye
 
 | Asset | Origin | Permission |
 | --- | --- | --- |
-| Santa reference photo (`public/assets/reference/santa-reference.jpg`) | Provided by the project owner | Used as visual reference only; not rendered on the stage |
+| Santa reference photo (`docs/reference/santa-reference.jpg`) | Provided by the project owner | Used as visual reference only; not rendered on the stage and not served publicly |
 | Viseme model (`viseme-model.bin`) | talking-avatar, MIT | Redistributable with copyright notice (`public/assets/models/vendor-talking-avatar.LICENSE`) |
 | Fonts (Nunito, Cinzel) | Fontsource, SIL OFL-1.1 | Bundled with license in `docs/licenses/OFL-1.1-fonts.txt` |
 | Textures | Generated at runtime (`THREE.DataTexture`) | Original, no license needed |

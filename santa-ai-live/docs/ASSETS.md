@@ -20,8 +20,7 @@ no downloaded textures, no stock photos of a different Santa.
 | File | Size | Origin | License |
 | --- | --- | --- | --- |
 | `public/assets/models/viseme-model.bin` | 1.0 MB | [talking-avatar](https://github.com/interviewflowai/talking-avatar) | MIT; see `vendor-talking-avatar.LICENSE` |
-| `public/assets/reference/santa-reference.jpg` | 135 KB | Photo supplied by the project owner | Reference only |
-| `docs/reference/santa-reference.jpg` | 135 KB | same photo | Documentation |
+| `docs/reference/santa-reference.jpg` | 135 KB | Photo supplied by the project owner; modelling reference only, not served by the game |
 | `docs/renders/*.png` | 0.6 MB total | rendered by `scripts/preview.mjs` from this project’s geometry | Original |
 | Fonts Nunito 400/700/800, Cinzel 700 | bundled by Vite from `@fontsource/*` | Fontsource / Google Fonts | SIL OFL-1.1 (`docs/licenses/OFL-1.1-fonts.txt`) |
 
