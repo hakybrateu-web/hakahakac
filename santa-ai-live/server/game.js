@@ -77,6 +77,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     ttsEngine: config.tts.engine, // auto | edge | browser | off
     lipSync: true,
     subtitles: true,
+    greetJoins: config.greetJoins, // welcome new viewers out loud (default off)
+    idleChatter: config.idleChatter, // unprompted lines in a quiet room (default off)
   };
   const status = {
     connector: 'offline', // offline | connecting | connected | error
@@ -394,7 +396,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (evt.type === 'join') {
       stats.joins++;
       pushFeed({ kind: 'join', viewer: { ...mini(viewer), returning: viewer.returning }, test: evt.test });
-      if (settings.aiEnabled) {
+      if (settings.aiEnabled && settings.greetJoins) {
         // Batch a burst of joins into one greeting instead of ten.
         joinBuffer.viewers.push(viewer);
         joinBuffer.test = joinBuffer.test || evt.test;
@@ -577,7 +579,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
 
   function tickOnce() {
     const now = Date.now();
-    if (!speaking && settings.aiEnabled && queue.length === 0 && now > idleAt && now - lastGiftAt > 12000) {
+    if (!speaking && settings.aiEnabled && settings.idleChatter && queue.length === 0 && now > idleAt && now - lastGiftAt > 12000) {
       idleAt = now + randIdle();
       respond('idle', null, {});
     }
@@ -599,7 +601,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     normalizeEvent,
     endSpeech,
     updateSettings(patch = {}) {
-      for (const key of ['aiEnabled', 'voiceEnabled', 'volume', 'rate', 'voiceName', 'ttsEngine', 'lipSync', 'subtitles']) {
+      for (const key of ['aiEnabled', 'voiceEnabled', 'volume', 'rate', 'voiceName', 'ttsEngine', 'lipSync', 'subtitles', 'greetJoins', 'idleChatter']) {
         if (patch[key] !== undefined) settings[key] = patch[key];
       }
       settings.volume = Math.max(0, Math.min(1, Number(settings.volume) || 0));
@@ -611,6 +613,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       settings.voiceEnabled = !!settings.voiceEnabled;
       settings.lipSync = !!settings.lipSync;
       settings.subtitles = !!settings.subtitles;
+      settings.greetJoins = !!settings.greetJoins;
+      settings.idleChatter = !!settings.idleChatter;
       if (!settings.aiEnabled) {
         epoch++;
         queue.length = 0;

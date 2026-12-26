@@ -3,7 +3,10 @@
 // schedule notes out of order - the actual sound needs a real browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bellHz, chordAt, bellStepAt, bellSchedule, SFX, WorkshopMusic } from '../src/music.js';
+import {
+  bellHz, BPM, BEAT_SECONDS, BAR_SECONDS, JINGLE_BELLS, SFX,
+  WorkshopMusic, barChord, melodySchedule, melodySeconds, midiToHz,
+} from '../src/music.js';
 
 test('bells follow equal temperament from C5', () => {
   assert.equal(bellHz(0), 523.25);
@@ -11,28 +14,56 @@ test('bells follow equal temperament from C5', () => {
   assert.ok(bellHz(7) > 523.25 && bellHz(7) < bellHz(12));
 });
 
-test('chords wrap around the progression', () => {
-  const first = chordAt(0);
-  assert.equal(first.name, 'C');
-  assert.equal(first.hz.length, 4);
-  assert.equal(chordAt(4).name, chordAt(0).name);
-  assert.equal(chordAt(-1).name, 'G');
-  assert.ok(chordAt(1).hz.every((hz) => hz > 40 && hz < 800));
+test('the background music is Jingle Bells, at a walking tempo', () => {
+  const notes = JINGLE_BELLS.map(([n]) => n);
+  // The tune opens on E E E (three bells) - the giveaway everyone recognises.
+  assert.deepEqual(notes.slice(0, 3), [64, 64, 64]);
+  // 1857 tune, public domain: melody only uses the C major scale.
+  const scale = new Set([60, 62, 64, 65, 67, 69, 71, 72]);
+  for (const n of notes) assert.ok(scale.has(n), `note ${n} left C major`);
+  assert.ok(BPM >= 100 && BPM <= 130, 'tempo must stay singable');
+  assert.equal(BEAT_SECONDS, 60 / BPM);
 });
 
-test('the bell melody wraps and keeps its shape', () => {
-  assert.equal(bellStepAt(0), bellStepAt(10));
-  assert.ok(bellStepAt(0) <= 12);
-  assert.notEqual(bellStepAt(0), bellStepAt(1));
+test('the melody is one 64-beat verse and loops cleanly', () => {
+  const beats = JINGLE_BELLS.reduce((sum, [, b]) => sum + b, 0);
+  assert.equal(beats, 64);
+  assert.ok(Math.abs(melodySeconds() - 64 * (60 / BPM)) < 0.001);
+  assert.ok(melodySeconds() > 25 && melodySeconds() < 45);
 });
 
-test('bell scheduling is ordered, gap-correct and bounded', () => {
-  assert.deepEqual(bellSchedule(0, 7.1, 2.4), [0, 2.4, 4.8]);
-  assert.deepEqual(bellSchedule(0, 0.1, 2.4), [0]);
-  assert.deepEqual(bellSchedule(0, 5, 0), []);
-  const long = bellSchedule(10, 30, 2.4);
-  assert.ok(long.length >= 8);
-  for (let i = 1; i < long.length; i += 1) assert.ok(long[i] > long[i - 1]);
+test('note onsets are ordered, contiguous and wrap around the verse', () => {
+  const notes = melodySchedule(0, 3);
+  assert.ok(notes.length >= 4);
+  for (let i = 1; i < notes.length; i += 1) assert.ok(notes[i].at > notes[i - 1].at);
+  // No gaps or overlaps: each note starts where the previous one ends.
+  for (let i = 1; i < notes.length; i += 1) {
+    assert.ok(Math.abs(notes[i].at - (notes[i - 1].at + notes[i - 1].len)) < 0.002);
+  }
+  assert.ok(notes.every((n) => n.hz > 200 && n.hz < 1200));
+  assert.ok(notes.every((n) => n.len > 0 && n.len < 4));
+  // Starting past the end of the verse wraps to the beginning of the tune.
+  const later = melodySchedule(melodySeconds() + 0.001, melodySeconds() + 2);
+  assert.ok(later.length >= 2);
+  assert.equal(later[0].hz, notes[0].hz);
+  // Empty window and end-before-start are safe.
+  assert.deepEqual(melodySchedule(5, 5), []);
+  assert.deepEqual(melodySchedule(9, 3), []);
+});
+
+test('midiToHz is equal temperament', () => {
+  assert.equal(midiToHz(69), 440);
+  assert.ok(Math.abs(midiToHz(60) - 261.63) < 0.01);
+  assert.ok(Math.abs(midiToHz(81) - 880) < 0.01);
+});
+
+test('the pad follows the tune: C, F, C, G by the bar', () => {
+  const names = [0, 1, 2, 3].map((bar) => barChord(bar).name);
+  assert.deepEqual(names, ['C', 'F', 'C', 'G']);
+  assert.equal(barChord(4).name, 'C');
+  assert.equal(barChord(-1).name, 'G');
+  assert.ok(barChord(1).hz.every((hz) => hz > 40 && hz < 800));
+  assert.equal(BAR_SECONDS, 4 * BEAT_SECONDS);
 });
 
 test('the ambience stays silent until a gesture unlocks it', () => {

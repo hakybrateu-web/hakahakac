@@ -108,8 +108,22 @@ test('gift streaks are merged into one thank-you with the final count', async ()
   game.stop();
 });
 
-test('a burst of joins is greeted as a group instead of one line each', async () => {
+test('by default a join is shown but never spoken', async () => {
   const { game, sent } = makeGame();
+  for (const [id, name] of [['a', 'Ada'], ['b', 'Bob']]) {
+    game.ingest({ type: 'join', user: { uniqueId: id, nickname: name } });
+  }
+  await wait(160);
+  assert.equal(speaks(sent).length, 0, 'Santa must not greet viewers unless asked to');
+  assert.equal(game.state().stats.joins, 2);
+  const joins = game.state().feed.filter((f) => f.kind === 'join');
+  assert.ok(joins.length >= 2, 'the join cards still reach the stage');
+  game.stop();
+});
+
+test('a burst of joins is greeted as a group when the operator enables it', async () => {
+  const { game, sent } = makeGame();
+  game.updateSettings({ greetJoins: true });
   for (const [id, name] of [['a', 'Ada'], ['b', 'Bob'], ['c', 'Cid']]) {
     game.ingest({ type: 'join', user: { uniqueId: id, nickname: name } });
   }
@@ -241,8 +255,16 @@ test('TikTok room totals are used instead of double-counting likes and viewers',
   game.stop();
 });
 
-test('a quiet room produces an idle line without a viewer and never crashes', async () => {
+test('a quiet room stays quiet unless idle chatter is enabled', async () => {
   const { game, sent } = makeGame({ idleMinMs: 10, idleMaxMs: 25 });
+  await wait(600);
+  assert.equal(speaks(sent).length, 0, 'no unprompted lines by default');
+  game.stop();
+});
+
+test('idle chatter speaks when the operator turns it on', async () => {
+  const { game, sent } = makeGame({ idleMinMs: 10, idleMaxMs: 25 });
+  game.updateSettings({ idleChatter: true });
   await wait(900);
   const said = speaks(sent);
   assert.ok(said.length >= 1, 'expected idle chatter');

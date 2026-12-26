@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.0 — reacts, runs smoother, plays Jingle Bells
+
+**Santa only speaks when there is something to react to.** Joins still appear as
+feed cards, but they are no longer spoken, and the unprompted idle lines are
+gone. He reads and answers comments and thanks likes and gifts. Both behaviours
+can be brought back by the operator: two switches in the admin panel, or
+`GREET_JOINS=1` / `IDLE_CHATTER=1` in the environment.
+
+**Music is now a real Christmas song.** The old random bell pattern is replaced
+by **Jingle Bells** (James Lord Pierpont, 1857 — public domain) played on tuned
+bells over a C–F–C–G pad. It is stored as note numbers in `src/music.js` and
+synthesised with WebAudio, so there is no audio file, no download and no licence
+to clear. Tempo 116 BPM, 33-second verse, looping; it ducks under Santa's voice.
+
+**Smoother on phones.**
+- Lower pixel-ratio caps (1.5 / 1.15 / 1.0) — fill rate is what limits a phone GPU.
+- Dynamic resolution between 62 % and 100 %: two slow 2-second windows shrink the
+  buffer, six fast ones grow it back. The ticker reports the change.
+- The render loop stops when the tab is hidden and restarts on return.
+- Music no longer schedules a burst of overdue notes after the tab returns.
+- Policy lives in `src/perf.js` and is unit-tested; see
+  [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+**Tests:** 97 automated (was 89).
+
 ## 1.1.0 — publishable
 
 **No more password.** The operator panel opens straight up and the stage has a

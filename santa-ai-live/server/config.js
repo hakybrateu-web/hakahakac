@@ -49,6 +49,11 @@ export const config = {
   replyCooldownMs: num(env.REPLY_COOLDOWN_MS, 1400),
   chatReplyCooldownMs: num(env.CHAT_REPLY_COOLDOWN_MS, 6500),
   perViewerChatCooldownMs: num(env.PER_VIEWER_CHAT_COOLDOWN_MS, 22000),
+  // Santa only reacts: comments, likes and gifts. Unprompted lines are off by
+  // default so he never looks like a greeting machine; both can be re-enabled
+  // here, in .env, or live from the operator panel.
+  greetJoins: bool(env.GREET_JOINS, false),
+  idleChatter: bool(env.IDLE_CHATTER, false),
   idleMinMs: num(env.IDLE_MIN_MS, 18000),
   idleMaxMs: num(env.IDLE_MAX_MS, 42000),
   maxQueue: num(env.MAX_QUEUE, 12),
