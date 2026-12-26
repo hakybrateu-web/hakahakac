@@ -74,11 +74,11 @@ This repository now contains only Boss Arena: the self-contained `game/` project
 
 ## Downloadable repository ZIP
 
-The supplied `game/releases/hakahakac-boss-arena-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It contains only the game project, its source art, lockfile, tests, docs and the game-only root README. The old website archive and starter files are not included. It also excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
+The supplied `game/releases/hakahakac-boss-arena-game-only-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It contains only the game project, its source art, lockfile, tests, docs and the game-only root README. The old website archive and starter files are not included. It also excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
 
 ```sh
 mkdir -p game/releases
-git archive --format=zip --prefix=hakahakac/ HEAD -o game/releases/hakahakac-boss-arena-2026-12-26.zip
+git archive --format=zip --prefix=hakahakac/ HEAD -o game/releases/hakahakac-boss-arena-game-only-2026-12-26.zip
 ```
 
 Extract the ZIP and run `cd hakahakac/game && npm ci && npm run verify` before launch.
