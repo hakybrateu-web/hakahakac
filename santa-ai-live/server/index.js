@@ -105,6 +105,16 @@ app.get('/health', (req, res) => res.json({ ok: true, version: VERSION, uptime: 
 
 app.get('/api/state', (req, res) => res.json({ ok: true, state: game.state(), version: VERSION }));
 
+async function probeFetch(url) {
+  try {
+    const res = await fetch(url, { redirect: 'manual' });
+    const body = await res.arrayBuffer();
+    return { url, status: res.status, type: res.headers.get('content-type'), bytes: body.byteLength };
+  } catch (err) {
+    return { url, status: 0, error: String((err && err.message) || err).slice(0, 120) };
+  }
+}
+
 // Voice diagnostics: no secrets, safe to expose, and the single fastest way to
 // answer "why is Santa silent?" on a hosted instance. `?probe=1` performs a real
 // synthesis so a failing Edge TTS link is visible instead of silent.
@@ -125,6 +135,9 @@ app.get('/api/tts-status', async (req, res) => {
         synthesized: !!entry,
         bytes: entry ? fs.statSync(entry.file).size : 0,
         url: entry ? entry.url : null,
+        altUrl: entry ? `/api/audio?id=${path.basename(entry.file, '.mp3')}` : null,
+        self: entry ? await probeFetch(`http://127.0.0.1:${config.port}${entry.url}`) : null,
+        public: entry ? await probeFetch(`https://${req.get('host')}${entry.url}`) : null,
       },
       tts: tts.status(),
     });
@@ -267,15 +280,26 @@ app.get('/avatar/:uid', async (req, res) => {
   res.send(fallbackAvatar(name));
 });
 
-app.get('/tts/:file', (req, res) => {
-  const name = path.basename(String(req.params.file || ''));
+function sendTtsFile(req, res) {
+  const raw = String(req.params.file || req.query.id || '');
+  const name = path.basename(raw).replace(/\.mp3$/i, '') + '.mp3';
   if (!/^[a-f0-9]{20}\.mp3$/.test(name)) return res.status(404).end();
   const file = path.join(config.tts.cacheDir, name);
   if (!fs.existsSync(file)) return res.status(404).end();
-  res.setHeader('Content-Type', 'audio/mpeg');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
-  fs.createReadStream(file).pipe(res);
-});
+  // sendFile sets Content-Length, ETag and range support; some proxies reject a
+  // chunked audio response, which is one reason phones can be told "403".
+  res.sendFile(file, {
+    headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=86400' },
+    dotfiles: 'deny',
+  }, (err) => {
+    if (err && !res.headersSent) res.status(404).end();
+  });
+}
+
+app.get('/tts/:file', sendTtsFile);
+// Extension-free alias: survives hosts/WAFs that filter media by file suffix.
+app.get('/api/audio', sendTtsFile);
+app.get('/api/audio/:file', sendTtsFile);
 
 const dist = config.publicDir;
 if (fs.existsSync(dist)) {

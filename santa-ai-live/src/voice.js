@@ -163,10 +163,26 @@ export class VoicePlayer {
 
   async playAudio(msg) {
     const ctx = this.ctx;
-    const res = await fetch(msg.audioUrl, { cache: 'force-cache' });
-    if (!res.ok) throw new Error('audio HTTP ' + res.status);
-    const buf = await res.arrayBuffer();
-    const audio = await ctx.decodeAudioData(buf.slice(0));
+    // Two addresses for the same MP3: some hosted proxies answer 403 to a .mp3
+    // path even when the app serves it, so try the suffix-free alias too.
+    const urls = [msg.audioUrl, msg.audioAlt].filter(Boolean);
+    if (!urls.length) throw new Error('no audio url');
+    let lastError = null;
+    let audio = null;
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) throw new Error(`audio HTTP ${res.status} for ${url}`);
+        const buf = await res.arrayBuffer();
+        audio = await ctx.decodeAudioData(buf.slice(0));
+        this.lastAudioUrl = url;
+        break;
+      } catch (err) {
+        lastError = err;
+        console.warn('[voice] audio source failed', url, err.message);
+      }
+    }
+    if (!audio) throw lastError || new Error('audio unavailable');
     if (this.currentMsg !== msg) return;
     if (this.getSettings().lipSync !== false && this.neuralWanted) await this.enableNeural();
     const settings = this.getSettings();
@@ -186,12 +202,13 @@ export class VoicePlayer {
 
   async playElement(msg) {
     const ctx = this.ctx;
-    if (!ctx || !msg.audioUrl) throw new Error('no audio context');
+    const URLS = [this.lastAudioUrl, msg.audioUrl, msg.audioAlt].filter(Boolean);
+    if (!ctx || !URLS.length) throw new Error('no audio context');
     const settings = this.getSettings();
     const el = document.createElement('audio');
     el.preload = 'auto';
     el.crossOrigin = 'anonymous';
-    el.src = msg.audioUrl;
+    el.src = URLS[0];
     el.volume = Math.max(0, Math.min(1, settings.volume ?? 0.9));
     el.playbackRate = Math.max(0.6, Math.min(1.6, settings.rate || 1));
     const src = ctx.createMediaElementSource(el);
