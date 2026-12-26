@@ -222,6 +222,26 @@ function fallbackAvatar(name) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 62% 42%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360} 70% 28%)"/></linearGradient></defs><rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="38" r="16" fill="rgba(255,255,255,.85)"/><path d="M16 96c0-18 14-30 32-30s32 12 32 30z" fill="rgba(255,255,255,.8)"/><text x="48" y="60" font-family="system-ui,sans-serif" font-size="34" font-weight="700" fill="rgba(0,0,0,.35)" text-anchor="middle">${initial}</text></svg>`;
 }
 
+// One-tap voice check from the stage: synthesise a real line and hand back the
+// URLs, so TEST exercises the same path Santa uses instead of the device voice.
+app.get('/api/voice-test', async (req, res) => {
+  const ip = req.ip || 'unknown';
+  if (!limit('voice-test:' + ip, 10, 60000)) return res.status(429).json({ ok: false, error: 'too_many_requests' });
+  try {
+    const entry = await tts.synthesize('Ho ho ho! Testing, one, two, three.');
+    if (!entry) return res.json({ ok: true, voice: false, tts: tts.status() });
+    res.json({
+      ok: true,
+      voice: true,
+      url: entry.url,
+      altUrl: `/api/audio?id=${path.basename(entry.file, '.mp3')}`,
+      estimateMs: entry.estimateMs,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String((err && err.message) || err) });
+  }
+});
+
 app.get('/avatar/:uid', async (req, res) => {
   const uid = String(req.params.uid || '').slice(0, 64);
   const name = String(req.query.n || uid);

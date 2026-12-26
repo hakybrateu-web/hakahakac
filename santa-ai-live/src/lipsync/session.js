@@ -236,14 +236,22 @@ export class SynthSpeech {
       this.finish();
       return;
     }
-    // If the engine never fires onstart (some Android voices), keep the show moving.
+    // Some Android builds never fire onstart. Wait a moment (the engine may just
+    // be slow), then decide: if speechSynthesis says it is speaking, drive the
+    // mouth from the clock; if it is silent, end the line instead of letting
+    // Santa mime at a mute phone for eight seconds.
     this.watchdog = setTimeout(() => {
-      if (!this.running) {
+      if (this.running || this.finished) return;
+      const engine = window.speechSynthesis;
+      if (engine && engine.speaking) {
         this.startedAt = performance.now();
         this.running = true;
         this.onStart();
+        return;
       }
-    }, 700);
+      this.error = this.error || 'device-voice-did-not-start';
+      this.finish();
+    }, 1500);
     this.hardStop = setTimeout(() => this.finish(), this.timeline.durationMs + 8000);
   }
 
