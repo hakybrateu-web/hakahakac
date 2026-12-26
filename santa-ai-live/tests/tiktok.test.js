@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mapEvent, normalizeUsername, profilePicture, chatText, createTikTokSource, lastConnection } from '../server/tiktok.js';
 import { config as baseConfig } from '../server/config.js';
+import { createGame } from '../server/game.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -265,6 +266,39 @@ test('a restart resumes the LIVE the operator last connected', async () => {
     fs.writeFileSync(path.join(dir, 'tiktok-session.json'), '{not json');
     assert.equal(lastConnection({ dataDir: dir }), null);
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a decoded chat message travels from the connector to the stage feed', async () => {
+  // End-to-end proof of the 1.2.1 bug: a message shaped like the library's real
+  // emission (text in `content`) must become a comment row on the stage.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'santa-chat-'));
+  const { src, events } = sourceWithFake({ dataDir: dir });
+  const game = createGame({ config: { ...baseConfig, dataDir: dir }, tts: null, broadcast: () => {} });
+  try {
+    await src.connect('@santaclaus');
+    await wait(20);
+    FakeClient.instances[0].emit('chat', {
+      user: { id: '123', nickname: 'Ana' },
+      content: 'hello santa',
+      common: { createTime: '1765000000' },
+    });
+    assert.equal(events.length, 1, 'the decoded chat must produce exactly one game event');
+    assert.equal(events[0].type, 'chat');
+    assert.equal(events[0].text, 'hello santa');
+
+    const before = game.state().stats.comments;
+    game.ingest(events[0]);
+    const state = game.state();
+    assert.equal(state.stats.comments, before + 1, 'the comment counter must move');
+    assert.ok(
+      state.feed.some((f) => f.kind === 'comment' && f.text === 'hello santa'),
+      'the comment must reach the feed the stage renders',
+    );
+  } finally {
+    game.stop();
+    await src.disconnect({ silent: true });
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
