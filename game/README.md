@@ -74,7 +74,7 @@ This repository now contains only Boss Arena: the self-contained `game/` project
 
 ## Downloadable repository ZIP
 
-The supplied `game/releases/hakahakac-boss-arena-game-only-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It contains only the game project, its source art, lockfile, tests, docs and the game-only root README. The old website archive and starter files are not included. It also excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
+The separately supplied Arena download `game/releases/hakahakac-boss-arena-game-only-2026-12-26.zip` is generated **after commits** from the repository's tracked files, not from a mockup or a fresh scaffold. It is intentionally ignored by Git rather than committed as a generated binary. It contains only the game project, its source art, lockfile, tests, docs and the game-only root README. The old website archive and starter files are not included. It also excludes `.git`, `node_modules`, runtime `data/` and generated `dist/`. To reproduce from the repository root:
 
 ```sh
 mkdir -p game/releases
