@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#050d18" />
+  <meta name="description" content="Boss Arena: a live audience-powered sci-fi boss battle." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preload" href="/assets/fonts/rajdhani-700.woff2" as="font" type="font/woff2" crossorigin />
+  <title>Boss Arena | Awaiting LIVE</title>
+</head>
+<body>
+<main class="shell">
+  <div class="desktop-atmosphere" aria-hidden="true"><span>BA // 01</span><strong id="desktop-headline">THE<br/>ARENA<br/>AWAITS.</strong><small>AN AUDIENCE-POWERED BOSS BATTLE</small></div>
+  <section id="frame" class="frame" aria-label="Boss Arena game screen">
+    <div id="game-canvas" aria-hidden="true"></div>
+    <div class="screen-grid" aria-hidden="true"></div>
+    <div class="edge edge-left" aria-hidden="true"></div><div class="edge edge-right" aria-hidden="true"></div>
+
+    <header class="top-hud">
+      <div class="masthead">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><path d="M22 2 40 12v20L22 42 4 32V12L22 2Z" stroke="currentColor" stroke-width="2"/><path d="m22 9 12 7v12l-12 7-12-7V16l12-7Z" stroke="currentColor" stroke-width="1.5" opacity=".7"/><path d="m22 13 5 8-5 10-5-10 5-8Z" fill="currentColor"/></svg></div>
+          <div><div class="brand-title">BOSS<span>ARENA</span></div><div class="brand-sub">LIVE BATTLE SYSTEM <span class="brand-cross">✦</span> SECTOR 07</div></div>
+        </div>
+        <div class="top-actions"><span id="mode-badge" class="mode-badge offline"><i></i> AWAITING LIVE</span><button id="open-settings" class="icon-button" type="button" aria-label="Open creator settings" title="Creator settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l-1.6 1.6a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.01 1.58h-2.26A1.7 1.7 0 0 0 12 18.14a1.7 1.7 0 0 0-1.01 1.58H8.73a1.7 1.7 0 0 0-1.01-1.58 1.7 1.7 0 0 0-1.88.34l-1.6-1.6A1.7 1.7 0 0 0 4.58 15 1.7 1.7 0 0 0 3 14H2v-2.25A1.7 1.7 0 0 0 3.58 10a1.7 1.7 0 0 0-.34-1.88l1.6-1.6A1.7 1.7 0 0 0 6.72 6.2 1.7 1.7 0 0 0 7.73 4.6h2.26A1.7 1.7 0 0 0 11 6.2a1.7 1.7 0 0 0 1.01-1.58h2.26A1.7 1.7 0 0 0 15.28 6.2a1.7 1.7 0 0 0 1.88.34l1.6 1.6A1.7 1.7 0 0 0 18.42 10 1.7 1.7 0 0 0 20 11.75V14A1.7 1.7 0 0 0 18.42 15Z" transform="translate(1 -1) scale(.92)"/></svg></button></div>
+      </div>
+      <div class="ranking-wrap">
+        <div class="section-line"><span><b class="tiny-diamond"></b> DAMAGE RANKING</span><span id="leader-caption">TOP 05 <span class="muted">/ LIVE</span></span></div>
+        <div id="ranking" class="ranking" aria-label="Top five players by damage"></div>
+      </div>
+      <div class="boss-hud">
+        <div class="boss-heading"><span class="boss-level" id="boss-level">BOSS LV.01</span><span class="boss-name" id="boss-name">THE SENTINEL</span><span class="boss-phase" id="boss-phase">PHASE I</span></div>
+        <div class="boss-health-track"><div id="boss-health-fill" class="boss-health-fill"></div><div class="boss-health-glint"></div></div>
+        <div class="boss-meta"><span><b class="signal-dot"></b> COMBAT ZONE / 01</span><span id="boss-hp">10,000 / 10,000 HP</span></div>
+      </div>
+    </header>
+
+    <div id="callout" class="callout hidden" role="status" aria-live="polite"><span class="callout-kicker">ARENA EVENT</span><strong id="callout-title">BOSS DEFEATED</strong><span id="callout-sub">NEXT WAVE INBOUND</span></div>
+
+    <section class="activity" aria-label="Live activity">
+      <div class="activity-top"><div><span class="live-pulse"></span> ARENA ACTIVITY</div><span id="fighter-count">00 FIGHTERS</span></div>
+      <div id="activity-feed" class="activity-feed" aria-live="polite"><p class="feed-empty">Waiting for the first fighter to enter the arena.</p></div>
+      <div class="bottom-rail"><span class="auto-label"><span class="auto-mark"></span> AUTO COMBAT <b>ACTIVE</b></span><div class="bottom-buttons"><button type="button" id="dev-toggle" class="rail-button dev-toggle hidden">DEV TOOLS</button><button type="button" id="sound-toggle" class="rail-button sound-button" aria-label="Enable audio" title="Toggle sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path class="sound-wave" d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button></div></div>
+    </section>
+    <div id="connection-strip" class="connection-strip"><span class="strip-light"></span><span id="connection-detail">Enter your TikTok LIVE creator username in settings.</span></div>
+
+    <div id="settings" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="modal-frame">
+        <button class="close-button" id="close-settings" aria-label="Close settings" type="button">×</button>
+        <div class="modal-icon" aria-hidden="true"><svg viewBox="0 0 44 44" fill="none"><path d="M22 2 40 12v20L22 42 4 32V12L22 2Z" stroke="currentColor" stroke-width="2"/><path d="m22 10 12 7v11l-12 7-12-7V17l12-7Z" stroke="currentColor"/><circle cx="22" cy="22" r="5" fill="currentColor"/></svg></div>
+        <div class="eyebrow">OPERATOR INTERFACE // 01</div>
+        <h1 id="settings-title">CONTROL <em>DECK</em></h1>
+        <p class="modal-description">Connect a LIVE creator to turn real audience likes, follows and gifts into fighters, weapons and boss damage.</p>
+        <div id="settings-mode" class="settings-mode">LIVE INPUT · WAITING FOR CONNECTION</div>
+        <form id="connect-form" autocomplete="off">
+          <label class="field-label" for="creator-input">CREATOR USERNAME</label>
+          <div class="field-wrap"><span>@</span><input id="creator-input" name="creator" type="text" inputmode="text" spellcheck="false" maxlength="24" placeholder="your_tiktok_username" /></div>
+          <label class="field-label" for="token-input">OPERATOR KEY <span>SERVER ADMIN_TOKEN</span></label>
+          <div class="field-wrap"><span class="key-icon">⌁</span><input id="token-input" name="token" type="password" autocomplete="off" placeholder="Set in the backend environment" /></div>
+          <button type="submit" id="connect-button" class="primary-button"><span>CONNECT TO LIVE</span><span aria-hidden="true">↗</span></button>
+        </form>
+        <button type="button" id="disconnect-button" class="secondary-button">DISCONNECT CURRENT CREATOR</button>
+        <p id="settings-message" class="settings-message">Live mode never creates synthetic viewers. A creator must be broadcasting for events to arrive.</p>
+        <div class="volume-controls"><label>Music <input id="music-volume" type="range" min="0" max="100" value="36" aria-label="Music volume" /></label><label>Effects <input id="sfx-volume" type="range" min="0" max="100" value="55" aria-label="Effects volume" /></label></div>
+        <div class="modal-foot">UNOFFICIAL CONNECTOR <span>•</span> NO TIKTOK PASSWORD REQUIRED</div>
+      </div>
+    </div>
+    <div id="dev-panel" class="dev-panel hidden" role="region" aria-label="Simulation controls">
+      <div class="dev-head"><div><small>LOCAL TEST HARNESS</small><strong>SIMULATION CONTROLS</strong></div><button id="dev-close" aria-label="Close simulation controls" type="button">×</button></div>
+      <p>These are synthetic events. They are never sent to a LIVE room.</p>
+      <label class="dev-select-label" for="dev-player">TEST PILOT <select id="dev-player"><option value="sim-1">SIM NOVA</option><option value="sim-2">SIM ATLAS</option><option value="sim-3">SIM CYRA</option><option value="sim-4">SIM VECTOR</option><option value="sim-5">SIM KIRA</option><option value="sim-6">NEW PILOT</option></select></label>
+      <div class="dev-grid"><button data-action="member">JOIN</button><button data-action="like" data-count="1">LIKE +1</button><button data-action="like" data-count="50">LIKE +50</button><button data-action="follow">FOLLOW</button><button data-action="gift" data-gift="rose">ROSE</button><button data-action="gift" data-gift="heavy">GIFT 500</button><button data-action="gift" data-gift="legendary">GIFT 2K</button><button data-action="chat">COMMENT</button><button data-action="defeat" class="dev-danger">DEFEAT BOSS</button></div>
+    </div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </section>
+  <div class="desktop-caption" aria-hidden="true"><span>01 // REACT</span><span>02 // UPGRADE</span><span>03 // DEFEAT</span><small>BUILT FOR LIVE AUDIENCE PLAY</small></div>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

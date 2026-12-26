@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <defs>
+    <linearGradient id="steel" x1="0" x2=".8" y1="0" y2="1"><stop stop-color="#617b90"/><stop offset=".24" stop-color="#273e56"/><stop offset=".62" stop-color="#0b1a2a"/><stop offset="1" stop-color="#344b60"/></linearGradient>
+    <linearGradient id="plate" x1="0" x2=".9" y1="0" y2="1"><stop stop-color="#4de8f1"/><stop offset=".42" stop-color="#235d91"/><stop offset="1" stop-color="#111525"/></linearGradient>
+    <radialGradient id="core"><stop stop-color="#f9ffff"/><stop offset=".22" stop-color="#4de8f1"/><stop offset=".6" stop-color="#235d91"/><stop offset="1" stop-color="#0d1627"/></radialGradient>
+    <linearGradient id="sheen" x1="0" x2="1" y1="0" y2=".8"><stop stop-color="#d7faff" stop-opacity=".7"/><stop offset=".45" stop-color="#4de8f1" stop-opacity=".6"/><stop offset="1" stop-color="#235d91" stop-opacity="0"/></linearGradient>
+  </defs><g transform="translate(10 49) scale(.9)" stroke-linejoin="round">
+    <path d="M12 -14L48 -17 57 -12 57 -5 48 -2 12 2 5 -3 5 -11Z" fill="url(#steel)" stroke="#060e1b" stroke-width="4"/>
+    <path d="M18 -11L44 -11 44 -5 18 -4Z" fill="url(#plate)" stroke="#4de8f1" stroke-width="1"/>
+    <path d="M22 1L31 1 28 17 18 20 16 12Z" fill="url(#steel)" stroke="#060e1b" stroke-width="3"/>
+    <path d="M37 -15L43 -22 50 -18 46 -13M37 0L43 8 50 6 47 -3" fill="url(#plate)" stroke="#060e1b" stroke-width="2"/>
+    <path d="M46 -13L55 -13M46 -4L55 -4" stroke="#4de8f1" stroke-width="2"/>
+    <circle cx="30" cy="-7" r="4" fill="url(#core)"/>
+
+
+  </g></svg>

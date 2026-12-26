@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="steel" x1="0" x2=".8" y1="0" y2="1"><stop stop-color="#617b90"/><stop offset=".24" stop-color="#273e56"/><stop offset=".62" stop-color="#0b1a2a"/><stop offset="1" stop-color="#344b60"/></linearGradient>
+    <linearGradient id="plate" x1="0" x2=".9" y1="0" y2="1"><stop stop-color="#f3b475"/><stop offset=".42" stop-color="#87434d"/><stop offset="1" stop-color="#111525"/></linearGradient>
+    <radialGradient id="core"><stop stop-color="#f9ffff"/><stop offset=".22" stop-color="#f3b475"/><stop offset=".6" stop-color="#87434d"/><stop offset="1" stop-color="#0d1627"/></radialGradient>
+    <linearGradient id="sheen" x1="0" x2="1" y1="0" y2=".8"><stop stop-color="#d7faff" stop-opacity=".7"/><stop offset=".45" stop-color="#f3b475" stop-opacity=".6"/><stop offset="1" stop-color="#87434d" stop-opacity="0"/></linearGradient>
+  </defs><g transform="translate(60 62)" stroke-linejoin="round">
+    <ellipse cy="27" rx="36" ry="9" fill="#030812" opacity=".55"/>
+    <path d="M-24 13L-39 31 -31 39 -10 27ZM24 13L39 31 31 39 10 27Z" fill="url(#steel)" stroke="#060e1b" stroke-width="4"/>
+    <path d="M-32 -40L-18 -40 -20 -54 -30 -54Z M32 -40L18 -40 20 -54 30 -54Z" fill="url(#steel)" stroke="#060e1b" stroke-width="3"/><path d="M-7 -54L-6 -72 6 -72 7 -54Z" fill="url(#plate)" stroke="#060e1b" stroke-width="3"/>
+    <path d="M0 -39L27 -30 39 -3 24 26 0 34 -24 26 -39 -3 -27 -30Z" fill="url(#steel)" stroke="#060e1b" stroke-width="5"/>
+    <path d="M0 -32L22 -24 29 -2 17 19 0 26 -17 19 -29 -2 -22 -24Z" fill="url(#plate)" stroke="#b0b6ba" stroke-width="2"/>
+    <path d="M-26 -9L-12 -16 -6 -2 -16 6ZM26 -9L12 -16 6 -2 16 6Z" fill="#0d1829" stroke="#f3b475" stroke-width="1.5"/>
+    <circle r="12" fill="url(#core)" stroke="#091018" stroke-width="3"/><circle r="4" fill="#fff"/>
+    <path d="M-17 20L0 27 17 20" fill="none" stroke="#f3b475" stroke-width="2"/>
+  </g></svg>
