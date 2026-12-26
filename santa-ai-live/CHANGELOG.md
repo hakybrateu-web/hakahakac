@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.1 — comments actually arrive
+
+**Fixed — Santa ignored every comment.** `tiktok-live-connector` 2.6 emits the
+*decoded protobuf* `WebcastChatMessage`, where the text lives in `content`. The
+mapping only looked at `comment` (the legacy/simplified shape), so every chat
+message was thrown away one line before it reached the show — while joins, likes
+and shares kept working, which is exactly what it looked like live: viewers,
+hearts and join cards, zero comments. The mapper now reads `content`, falls back
+to `comment`/`text`, and logs the payload keys at debug level if a future TikTok
+change renames the field again.
+
+The same check fixed two more decoded-proto fields that were silently zero:
+- **Live viewer count** comes from `WebcastRoomUserSeqMessage.total`, not
+  `viewerCount` (the counter read 0 with 37 people in the room).
+- **Gift name and value** come from `WebcastGiftMessage.gift.name` /
+  `gift.diamondCount`, not `extendedGiftInfo`.
+
+**Added — "Talk to Santa, ask him anything!"** A gold pill under Santa's chin on
+the stage, so a viewer knows the comments are the way in. It is HTML over the
+canvas (no 3D cost), ignores taps, and honours `prefers-reduced-motion`.
+
+**Tests:** 100 automated (was 98). The connector tests now use the payload the
+library actually emits instead of the legacy shape, which is why the regression
+was not caught before.
+
 ## 1.2.0 — reacts, runs smoother, plays Jingle Bells
 
 **Santa only speaks when there is something to react to.** Joins still appear as

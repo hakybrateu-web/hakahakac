@@ -25,9 +25,24 @@ export function profilePicture(user = {}) {
   return url || null;
 }
 
+/**
+ * The chat text, whatever shape the connector hands us.
+ *
+ * tiktok-live-connector 2.6 emits the *decoded protobuf* message, where the text
+ * field is `content` (WebcastChatMessage.content). Older/legacy entry points and
+ * some wrappers rename it to `comment`. Reading only `comment` silently dropped
+ * every real comment - the bug that made the show ignore chat while joins and
+ * likes still worked.
+ */
+export function chatText(msg = {}) {
+  const candidates = [msg.content, msg.comment, msg.text, msg.chatMessage?.content];
+  const text = candidates.find((c) => typeof c === 'string' && c.trim());
+  return text ? text.slice(0, 400) : '';
+}
+
 function baseUser(user = {}) {
   return {
-    uniqueId: user.uniqueId || user.userId || user.id || null,
+    uniqueId: user.uniqueId || user.userId || user.id || user.displayId || null,
     nickname: user.nickname || user.nickName || user.uniqueId || null,
     avatarUrl: profilePicture(user),
     isModerator: !!user.isModerator || !!user.userAttr?.isAdmin,
@@ -50,27 +65,40 @@ export function normalizeUsername(raw) {
 export function mapEvent(event, msg = {}) {
   const user = baseUser(msg.user || msg.common?.user || msg.userInfo || {});
   const ts = Number(msg.common?.createTime) ? Number(msg.common.createTime) * 1000 : Date.now();
-  // Room-wide events carry no user.
-  if (event === 'roomUser') return { type: 'viewer_count', ts, viewerCount: Math.max(0, Number(msg.viewerCount || 0)) };
+  // Room-wide events carry no user. The decoded room sequence message keeps the
+  // live viewer count in `total` (string); older shapes used `viewerCount`.
+  if (event === 'roomUser') {
+    const count = Number(msg.viewerCount ?? msg.total ?? msg.totalUser ?? 0);
+    return { type: 'viewer_count', ts, viewerCount: Math.max(0, Number.isFinite(count) ? count : 0) };
+  }
   if (event === 'streamEnd') return { type: 'stream_end', ts };
   if (!user.uniqueId) return null;
   switch (event) {
-    case 'chat':
-      if (!msg.comment) return null;
-      return { type: 'chat', ts, user, text: msg.comment };
+    case 'chat': {
+      const text = chatText(msg);
+      if (!text) return null;
+      return { type: 'chat', ts, user, text };
+    }
     case 'gift': {
-      const coins = Number(msg.extendedGiftInfo?.diamond_count ?? msg.extendedGiftInfo?.diamondCount ?? msg.diamondCount ?? msg.giftDetails?.diamondCount ?? 0);
-      const count = Number(msg.repeatCount || msg.comboCount || 1);
+      // Decoded messages carry the gift catalog entry in `gift` (name,
+      // diamondCount); older shapes used `extendedGiftInfo`/`giftDetails`.
+      const info = msg.gift || msg.extendedGiftInfo || msg.giftDetails || {};
+      const coins = Number(
+        info.diamondCount ?? info.diamond_count ?? msg.diamondCount ?? msg.extendedGiftInfo?.diamond_count ?? 0,
+      );
+      const count = Number(msg.repeatCount || msg.comboCount || msg.groupCount || 1);
+      const streak = msg.comboId || msg.groupId || (msg.groupCount > 1 ? `group:${msg.giftId}:${msg.groupCount}` : null);
       return {
         type: 'gift',
         ts,
         user,
         giftId: msg.giftId ? String(msg.giftId) : null,
-        giftName: msg.extendedGiftInfo?.name || msg.giftDetails?.giftName || msg.giftName || (msg.giftId ? `Gift ${msg.giftId}` : 'gift'),
+        giftName: info.name || info.giftName || msg.giftName || (msg.giftId ? `Gift ${msg.giftId}` : 'gift'),
         count: Math.max(1, count),
-        coins,
-        streakId: msg.comboId ? String(msg.comboId) : msg.groupId ? String(msg.groupId) : null,
-        streakEnd: msg.repeatEnd !== undefined ? !!msg.repeatEnd : true,
+        coins: Math.max(0, Number.isFinite(coins) ? coins : 0),
+        streakId: streak ? String(streak) : null,
+        // `repeatEnd` is a 0/1 number in the decoded proto and a boolean elsewhere.
+        streakEnd: msg.repeatEnd === undefined ? true : !!Number(msg.repeatEnd) || msg.repeatEnd === true,
       };
     }
     case 'member':
@@ -81,7 +109,8 @@ export function mapEvent(event, msg = {}) {
       return { type: 'share', ts, user };
     case 'social': {
       const kind = `${msg.displayType || ''} ${msg.shareType || ''} ${msg.action || ''}`.toLowerCase();
-      const isFollow = /follow/.test(kind) || msg.followRole !== undefined;
+      const followed = Number(msg.followCount) > 0 || Number(msg.followType) > 0;
+      const isFollow = /follow/.test(kind) || followed || msg.followRole !== undefined;
       return { type: isFollow ? 'follow' : 'share', ts, user };
     }
     case 'subscribe':
@@ -131,7 +160,14 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
   function emit(type, msg) {
     try {
       const mapped = mapEvent(type, msg);
-      if (mapped) onEvent?.(mapped);
+      if (mapped) {
+        onEvent?.(mapped);
+      } else if (type === 'chat') {
+        // Loud enough to debug a future TikTok field rename, quiet enough to ship.
+        logger.debug('tiktok', 'chat message had no readable text', {
+          keys: Object.keys(msg || {}).slice(0, 12),
+        });
+      }
     } catch (err) {
       logger.error('tiktok', 'failed to map event', { type, error: String(err && err.message) });
     }

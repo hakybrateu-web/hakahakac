@@ -976,8 +976,51 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .snowfall,
-  .status[data-state='live'] .dot {
+  .status[data-state='live'] .dot,
+  .santa-cta-pill {
     animation: none;
+  }
+}
+
+/* Call to action under Santa's chin: the line that turns viewers into comments. */
+.santa-cta {
+  position: absolute;
+  left: 50%;
+  top: 31%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: 92%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.santa-cta-pill {
+  display: inline-block;
+  padding: 7px 15px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(58, 16, 18, 0.9), rgba(24, 8, 10, 0.88));
+  border: 1px solid rgba(232, 189, 106, 0.6);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 227, 178, 0.16);
+  color: #f7e2b6;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: clamp(11px, 3.3vw, 15px);
+  line-height: 1.25;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.65);
+  animation: ctaGlow 3.6s ease-in-out infinite;
+}
+
+@keyframes ctaGlow {
+  0%, 100% { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 227, 178, 0.16); }
+  50% { box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5), 0 0 16px rgba(232, 189, 106, 0.28), inset 0 1px 0 rgba(255, 227, 178, 0.24); }
+}
+
+/* Keep it clear of the join cards on short screens. */
+@media (max-height: 700px) {
+  .santa-cta {
+    top: 28%;
   }
 }
 

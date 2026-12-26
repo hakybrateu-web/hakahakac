@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mapEvent, normalizeUsername, profilePicture, createTikTokSource } from '../server/tiktok.js';
+import { mapEvent, normalizeUsername, profilePicture, chatText, createTikTokSource } from '../server/tiktok.js';
 import { config as baseConfig } from '../server/config.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,34 +23,76 @@ test('usernames are accepted as @name or profile URLs, and junk is rejected', ()
   assert.equal(normalizeUsername('a'.repeat(50)), '');
 });
 
-test('real connector payloads map onto the game event shape', () => {
-  const user = { uniqueId: 'ana', nickname: 'Ana 🎄', profilePicture: { urls: ['https://p16-sign.tiktokcdn.com/a.jpg'] } };
+test('the text is read from the decoded protobuf field the connector actually sends', () => {
+  // tiktok-live-connector 2.6 emits the decoded WebcastChatMessage: the text is
+  // `content`. Reading only `comment` (the legacy shape) silently dropped every
+  // comment in production while joins and likes kept working.
+  assert.equal(chatText({ content: 'hello santa' }), 'hello santa');
+  assert.equal(chatText({ content: '  ' }), '');
+  assert.equal(chatText({ comment: 'legacy shape' }), 'legacy shape');
+  assert.equal(chatText({}), '');
+  assert.equal(chatText({ content: 'x'.repeat(500) }).length, 400);
+});
 
-  const chat = mapEvent('chat', { user, comment: 'hello santa', common: { createTime: '1765000000' } });
+test('real connector payloads map onto the game event shape', () => {
+  // Decoded proto User: id/displayId/nickname + avatarThumb.urlList.
+  const user = {
+    id: '7658301304506729489',
+    displayId: 'ana',
+    nickname: 'Ana 🎄',
+    avatarThumb: { urlList: ['https://p16-sign.tiktokcdn.com/a.jpg'] },
+  };
+
+  // v2.6 shape (what the live connection emits today).
+  const chat = mapEvent('chat', { user, content: 'hello santa', common: { createTime: '1765000000' } });
   assert.equal(chat.type, 'chat');
   assert.equal(chat.text, 'hello santa');
   assert.equal(chat.ts, 1765000000000);
   assert.equal(chat.user.avatarUrl, 'https://p16-sign.tiktokcdn.com/a.jpg');
+  assert.equal(chat.user.nickname, 'Ana 🎄');
 
-  const gift = mapEvent('gift', { user, giftId: 5655, repeatCount: 3, repeatEnd: false, comboId: '77', extendedGiftInfo: { name: 'Rose', diamond_count: 1 } });
+  // Legacy simplified shape still maps, so an older connector cannot break it.
+  assert.equal(mapEvent('chat', { user, comment: 'legacy hello' }).text, 'legacy hello');
+  assert.equal(mapEvent('chat', { user, content: 'a'.repeat(900) }).text.length, 400);
+
+  const gift = mapEvent('gift', {
+    user,
+    giftId: '5655',
+    repeatCount: 3,
+    repeatEnd: 0,
+    groupId: '77',
+    gift: { name: 'Rose', diamondCount: 1 },
+  });
   assert.equal(gift.type, 'gift');
   assert.equal(gift.giftName, 'Rose');
   assert.equal(gift.count, 3);
   assert.equal(gift.coins, 1);
   assert.equal(gift.streakId, '77');
-  assert.equal(gift.streakEnd, false);
+  assert.equal(gift.streakEnd, false, 'repeatEnd 0 means the streak is still running');
+
+  const giftEnd = mapEvent('gift', { user, giftId: '5655', repeatCount: 1, repeatEnd: 1, gift: { name: 'Rose', diamondCount: 1 } });
+  assert.equal(giftEnd.streakEnd, true);
+
+  // Legacy gift shapes keep working too.
+  const legacyGift = mapEvent('gift', { user, giftId: 5655, repeatCount: 3, repeatEnd: false, comboId: '77', extendedGiftInfo: { name: 'Rose', diamond_count: 1 } });
+  assert.equal(legacyGift.giftName, 'Rose');
+  assert.equal(legacyGift.coins, 1);
+  assert.equal(legacyGift.streakEnd, false);
 
   const giftNoMeta = mapEvent('gift', { user, giftId: 9, repeatCount: 1 });
   assert.equal(giftNoMeta.giftName, 'Gift 9');
 
   assert.equal(mapEvent('member', { user }).type, 'join');
-  assert.equal(mapEvent('social', { user, displayType: 'pm_main_follow_message' }).type, 'follow');
-  assert.equal(mapEvent('social', { user, displayType: 'pm_main_share_message' }).type, 'share');
+  assert.equal(mapEvent('social', { user, action: 'follow' }).type, 'follow');
+  assert.equal(mapEvent('social', { user, shareType: 'share_video' }).type, 'share');
   assert.equal(mapEvent('follow', { user }).type, 'follow');
   assert.equal(mapEvent('share', { user }).type, 'share');
   assert.equal(mapEvent('subscribe', { user }).type, 'subscribe');
   assert.equal(mapEvent('like', { user, likeCount: 12 }).count, 12);
-  assert.equal(mapEvent('roomUser', { viewerCount: 315 }).viewerCount, 315);
+  // The decoded room sequence message keeps the count in `total` (a string).
+  assert.equal(mapEvent('roomUser', { total: '315', totalUser: '400' }).viewerCount, 315);
+  assert.equal(mapEvent('roomUser', { viewerCount: 42 }).viewerCount, 42);
+  assert.equal(mapEvent('roomUser', {}).viewerCount, 0);
   assert.equal(mapEvent('streamEnd', {}).type, 'stream_end');
   assert.equal(mapEvent('controlMessage', { user }), null, 'unknown events are ignored');
   assert.equal(mapEvent('chat', { user }), null, 'empty comments are ignored');

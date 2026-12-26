@@ -70,7 +70,9 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   disk and proxied, with a generated initial-avatar fallback when TikTok's signed
   URL expires or blocks hotlinking.
 - All payload mapping lives in `mapEvent()` and is unit-tested against the shapes
-  the connector actually returns.
+  the connector actually returns. The connector emits **decoded protobuf**
+  messages, so chat text is `content` (not `comment`), viewer count is `total`,
+  and gifts carry a `gift` catalog object; legacy shapes still map as a fallback.
 
 **Director** (`server/game.js`)
 - Server-authoritative queue: priority + pacing, so the browser can be slow without
@@ -139,6 +141,8 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 
 **Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
 - Full-screen 9:16, safe-area aware, no black bars.
+- A gold call to action under Santa's chin — **TALK TO SANTA, ASK HIM ANYTHING!** —
+  so viewers know the way in is a comment.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
   join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
   mute and sound test, plus a **TikTok** button that opens a username sheet with
@@ -194,7 +198,7 @@ santa-ai-live/
 │   ├── net.js         WebSocket + REST client
 │   └── admin.js       operator panel
 ├── SECURITY.md        access model, what the server exposes publicly
-├── CHANGELOG.md       1.2.0 changes
+├── CHANGELOG.md       1.2.1 changes
 ├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
 ├── tests/             node:test suites (87 tests)
