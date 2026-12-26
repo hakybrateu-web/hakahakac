@@ -90,16 +90,18 @@ test('the TTS audio is served under both addresses, with a real body', async () 
   }
 });
 
-test('the admin API rejects an unauthenticated caller', async () => {
-  const res = await api('/api/admin/settings', { method: 'POST', body: { aiEnabled: false } });
-  assert.equal(res.status, 401);
-  const wrong = await api('/api/admin/login', { method: 'POST', body: { token: 'nope' } });
-  assert.equal(wrong.status, 401);
+test('with no ADMIN_TOKEN configured the operator API is open (no password)', async () => {
+  const { config } = await import('../server/config.js');
+  assert.equal(config.adminToken, '', 'the test run must not have a password configured');
+  const login = await (await api('/api/admin/login', { method: 'POST', body: { token: '' } })).json();
+  assert.equal(login.ok, true);
+  assert.equal(login.open, true);
+  const res = await api('/api/admin/settings', { method: 'POST', body: { aiEnabled: true } });
+  assert.equal(res.status, 200);
 });
 
 test('admin login, settings and gesture endpoints work', async () => {
-  const token = mod.game ? (await import('../server/config.js')).config.adminToken : null;
-  assert.ok(token && token.length > 10);
+  const token = (await import('../server/config.js')).config.adminToken || '';
   const login = await api('/api/admin/login', { method: 'POST', body: { token } });
   assert.equal(login.status, 200);
   const settings = await (await api('/api/admin/settings', { method: 'POST', body: { volume: 0.42, rate: 1.15, lipSync: false }, token })).json();
@@ -171,7 +173,7 @@ function wsClient() {
   });
 }
 
-test('the stage socket gets hello/state and admin-only messages are refused without the token', async () => {
+test('the stage socket gets hello/state and can run the show without a token', async () => {
   const { config } = await import('../server/config.js');
   const client = await wsClient();
   const hello = await waitFor(client.inbox, (m) => m.t === 'hello');
@@ -179,14 +181,12 @@ test('the stage socket gets hello/state and admin-only messages are refused with
   client.send({ t: 'hello', role: 'stage' });
   await waitFor(client.inbox, (m) => m.t === 'state');
 
+  // open mode: the stage may connect TikTok and drive the show directly
+  client.send({ t: 'connect', username: '' });
+  const connectErr = await waitFor(client.inbox, (m) => m.t === 'connector' || (m.t === 'error' && m.data?.code !== 'unauthorized'));
+  assert.ok(connectErr, 'the connector should answer instead of demanding a password');
+
   client.send({ t: 'stop-speech' });
-  const err = await waitFor(client.inbox, (m) => m.t === 'error');
-  assert.equal(err.data.code, 'unauthorized');
-
-  client.send({ t: 'test-say', text: 'not allowed' });
-  await waitFor(client.inbox, (m) => m.t === 'error');
-
-  client.send({ t: 'hello', token: config.adminToken });
   await waitFor(client.inbox, (m) => m.t === 'state');
 
   client.send({ t: 'animation', gesture: 'wave' });

@@ -43,14 +43,21 @@ async function loadTtsStatus(probe = false) {
 async function login(value) {
   $('loginErr').textContent = '';
   try {
-    await api('/api/admin/login', { method: 'POST', body: { token: value } });
+    const res = await api('/api/admin/login', { method: 'POST', body: { token: value } });
     token = value;
-    localStorage.setItem('santa-admin-token', token);
+    if (value) localStorage.setItem('santa-admin-token', token);
+    else localStorage.removeItem('santa-admin-token');
+    front.open = !!res?.open;
     showDash();
     return true;
   } catch (err) {
-    $('loginErr').textContent = err.message === 'unauthorized' ? 'That token is not right.' : err.message;
-    localStorage.removeItem('santa-admin-token');
+    // Only an "unauthorized" answer means a password is actually required.
+    if (err.message === 'unauthorized') {
+      $('loginErr').textContent = value ? 'That password is not right.' : '';
+    } else {
+      $('loginErr').textContent = err.message;
+    }
+    if (value) localStorage.removeItem('santa-admin-token');
     return false;
   }
 }
@@ -60,7 +67,10 @@ $('loginForm').addEventListener('submit', (e) => {
   login($('token').value.trim());
 });
 
-if (token) login(token);
+const front = { open: false };
+// No password by default: try straight in, and only show the login card when the
+// server answers 401 (i.e. ADMIN_TOKEN is configured).
+login(token || '');
 
 $('probeBtn')?.addEventListener('click', () => loadTtsStatus(true));
 

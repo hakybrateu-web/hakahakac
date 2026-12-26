@@ -738,6 +738,111 @@ body {
   opacity: 0.7;
 }
 
+.live-btn {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 189, 106, 0.45);
+  background: rgba(30, 12, 15, 0.85);
+  color: var(--gold-soft);
+  font: 800 10.5px/1 'Nunito', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
+.live-btn[data-state='live'] {
+  background: linear-gradient(180deg, #c0231f, #8d1512);
+  border-color: rgba(255, 200, 130, 0.6);
+}
+
+.live-btn[data-state='connecting'] {
+  border-color: rgba(232, 189, 106, 0.9);
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(8, 3, 5, 0.82);
+}
+
+.sheet-card {
+  width: min(94%, 380px);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 189, 106, 0.35);
+  background: linear-gradient(180deg, #24100f, #170a0c);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.sheet-card h3 {
+  margin: 0 0 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  color: var(--gold-soft);
+}
+
+.sheet-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(250, 233, 211, 0.72);
+}
+
+.sheet-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 189, 106, 0.3);
+  background: rgba(12, 5, 6, 0.9);
+  color: var(--cream);
+  font: 600 15px 'Nunito', system-ui, sans-serif;
+}
+
+.sheet-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.sheet-row .start-btn {
+  flex: 1;
+  padding: 11px 12px;
+  font-size: 13px;
+}
+
+.sheet-status {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: rgba(250, 233, 211, 0.75);
+}
+
+.sheet-status[data-state='live'] {
+  color: #8fe0a8;
+}
+
+.sheet-status[data-state='error'] {
+  color: #ff9f9a;
+}
+
+.link-btn {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(232, 189, 106, 0.85);
+  font: 700 12px 'Nunito', system-ui, sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .admin-link {
   width: 34px;
   height: 34px;
@@ -881,7 +986,112 @@ body {
   margin-left: auto;
 }
 
-.topbar .admin-link {
+.topbar .live-btn {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 189, 106, 0.45);
+  background: rgba(30, 12, 15, 0.85);
+  color: var(--gold-soft);
+  font: 800 10.5px/1 'Nunito', system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: auto;
+}
+
+.live-btn[data-state='live'] {
+  background: linear-gradient(180deg, #c0231f, #8d1512);
+  border-color: rgba(255, 200, 130, 0.6);
+}
+
+.live-btn[data-state='connecting'] {
+  border-color: rgba(232, 189, 106, 0.9);
+}
+
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(8, 3, 5, 0.82);
+}
+
+.sheet-card {
+  width: min(94%, 380px);
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 189, 106, 0.35);
+  background: linear-gradient(180deg, #24100f, #170a0c);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.sheet-card h3 {
+  margin: 0 0 6px;
+  font-family: 'Cinzel', serif;
+  font-size: 16px;
+  color: var(--gold-soft);
+}
+
+.sheet-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(250, 233, 211, 0.72);
+}
+
+.sheet-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 189, 106, 0.3);
+  background: rgba(12, 5, 6, 0.9);
+  color: var(--cream);
+  font: 600 15px 'Nunito', system-ui, sans-serif;
+}
+
+.sheet-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.sheet-row .start-btn {
+  flex: 1;
+  padding: 11px 12px;
+  font-size: 13px;
+}
+
+.sheet-status {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: rgba(250, 233, 211, 0.75);
+}
+
+.sheet-status[data-state='live'] {
+  color: #8fe0a8;
+}
+
+.sheet-status[data-state='error'] {
+  color: #ff9f9a;
+}
+
+.link-btn {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(232, 189, 106, 0.85);
+  font: 700 12px 'Nunito', system-ui, sans-serif;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.admin-link {
   flex: 0 0 auto;
   margin-left: 4px;
   pointer-events: auto;

@@ -23,7 +23,8 @@
           <span class="dot" aria-hidden="true"></span>
           <span id="statusText">Not connected</span>
         </div>
-        <a class="admin-link" id="adminLink" href="/admin" aria-label="Operator panel: connect TikTok" title="Operator panel: connect TikTok">⚙</a>
+        <button class="live-btn" id="tiktokBtn" type="button" aria-label="Connect TikTok LIVE">TikTok</button>
+        <a class="admin-link" id="adminLink" href="/admin" aria-label="Operator panel" title="Operator panel">⚙</a>
       </header>
 
       <div class="viewer-strip" id="viewerStrip" aria-label="Viewers in the workshop"></div>
@@ -59,6 +60,20 @@
           <p class="start-note" id="startNote">Tap once so your phone allows Santa's voice and the workshop music.</p>
           <a class="start-admin" id="startAdminLink" href="/admin">Operator panel — connect TikTok</a>
           <p class="start-small" id="startDiag"></p>
+        </div>
+      </div>
+
+      <div class="sheet" id="tiktokSheet" hidden>
+        <div class="sheet-card">
+          <h3>Connect TikTok LIVE</h3>
+          <p class="sheet-hint">Type the username you are live from. The show reads that LIVE's chat and gifts; it does not start the stream.</p>
+          <input class="sheet-input" id="tiktokUser" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="@username" />
+          <div class="sheet-row">
+            <button class="start-btn" id="tiktokConnect" type="button">Connect</button>
+            <button class="ghost-btn ghost-btn--text" id="tiktokDisconnect" type="button">Disconnect</button>
+          </div>
+          <p class="sheet-status" id="tiktokStatus">Not connected</p>
+          <button class="link-btn" id="tiktokClose" type="button">Close</button>
         </div>
       </div>
 

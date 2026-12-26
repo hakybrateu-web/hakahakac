@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { config, VERSION } from './config.js';
+import { safeEqual, checkToken, isOpen } from './auth.js';
 import { logger, recentLog, onLog } from './log.js';
 import { createGame } from './game.js';
 import { createTts } from './tts.js';
@@ -70,16 +71,10 @@ app.use((req, res, next) => {
   next();
 });
 
-function safeEqual(a, b) {
-  const ba = Buffer.from(String(a || ''));
-  const bb = Buffer.from(String(b || ''));
-  return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
-}
-
 function isAdmin(req) {
   const header = req.get('authorization') || '';
   const bearer = header.startsWith('Bearer ') ? header.slice(7) : '';
-  return safeEqual(bearer || req.get('x-admin-token') || '', config.adminToken);
+  return checkToken(config.adminToken, bearer || req.get('x-admin-token') || '');
 }
 
 function requireAdmin(req, res, next) {
@@ -151,8 +146,8 @@ app.get('/api/log', requireAdmin, (req, res) => res.json({ ok: true, entries: re
 app.post('/api/admin/login', (req, res) => {
   const ip = req.ip || 'unknown';
   if (!limit('login:' + ip, 12, 60000)) return res.status(429).json({ ok: false, error: 'too_many_attempts' });
-  if (!safeEqual(req.body?.token, config.adminToken)) return res.status(401).json({ ok: false, error: 'unauthorized' });
-  res.json({ ok: true, version: VERSION });
+  if (!checkToken(config.adminToken, req.body?.token)) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  res.json({ ok: true, version: VERSION, open: isOpen(config.adminToken) });
 });
 
 app.post('/api/admin/connect', requireAdmin, async (req, res) => {
@@ -344,7 +339,7 @@ wss.on('connection', (ws, req) => {
     }
     if (!msg || typeof msg.t !== 'string') return;
     if (msg.t === 'hello') {
-      if (msg.token && safeEqual(msg.token, config.adminToken)) ws.role = 'admin';
+      if (checkToken(config.adminToken, msg.token)) ws.role = 'admin';
       if (msg.role === 'stage') ws.role = 'stage';
       ws.send(JSON.stringify({ t: 'state', data: game.state() }));
       return;
@@ -353,7 +348,7 @@ wss.on('connection', (ws, req) => {
     const adminOnly = ['connect', 'disconnect', 'settings', 'test-say', 'test-event', 'animation', 'stop-speech', 'clear-memory', 'admin-auth'];
     if (adminOnly.includes(msg.t)) {
       // Accept the token once per socket (sent with the hello frame) or per message.
-      if (ws.role !== 'admin' && !safeEqual(msg.token, config.adminToken)) {
+      if (ws.role !== 'admin' && !checkToken(config.adminToken, msg.token)) {
         ws.authFailures = (ws.authFailures || 0) + 1;
         ws.send(JSON.stringify({ t: 'error', data: { message: 'Admin token required.', code: 'unauthorized' } }));
         // A socket that keeps guessing is closed instead of being allowed to brute-force.
@@ -436,7 +431,8 @@ server.listen(config.port, config.host, () => {
   logger.info('server', `SANTA AI LIVE v${VERSION} on http://${shown}:${config.port}`);
   logger.info('server', `stage:  http://${shown}:${config.port}/`);
   logger.info('server', `admin:  http://${shown}:${config.port}/admin`);
-  logger.info('admin', `admin token: ${config.adminToken}`);
+  if (isOpen(config.adminToken)) logger.info('admin', 'no password set - operator panel and TikTok connect are open (set ADMIN_TOKEN to lock them)');
+  else logger.info('admin', 'operator panel is locked behind ADMIN_TOKEN');
   logger.info('tts', `server voice: ${tts.status().engine} (${config.tts.engine})`, tts.status());
   logger.info('llm', llm.enabled ? `local model: ${config.llm.model} at ${config.llm.url}` : 'local model: off (curated reply library is used)');
   if (config.allowSimulation) logger.warn('server', 'SIMULATION MODE is enabled - test events are allowed (they are labelled TEST on screen).');

@@ -39,7 +39,7 @@ export function formatCount(n) {
   return String(v);
 }
 
-export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
+export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktokConnect, onTiktokDisconnect } = {}) {
   const els = {
     status: $('status'),
     statusText: $('statusText'),
@@ -59,6 +59,13 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
     startDiag: $('startDiag'),
     muteBtn: $('muteBtn'),
     soundTestBtn: $('soundTestBtn'),
+    tiktokBtn: $('tiktokBtn'),
+    tiktokSheet: $('tiktokSheet'),
+    tiktokUser: $('tiktokUser'),
+    tiktokConnect: $('tiktokConnect'),
+    tiktokDisconnect: $('tiktokDisconnect'),
+    tiktokStatus: $('tiktokStatus'),
+    tiktokClose: $('tiktokClose'),
     fatal: $('fatal'),
     fatalText: $('fatalText'),
   };
@@ -69,6 +76,43 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
   let muted = false;
 
   els.soundTestBtn?.addEventListener('click', () => onSoundTest?.());
+
+  // TikTok connect lives on the stage: one tap, one username, no password.
+  function openTiktok() {
+    if (els.tiktokSheet) els.tiktokSheet.hidden = false;
+    setTimeout(() => els.tiktokUser?.focus(), 60);
+  }
+  function closeTiktok() {
+    if (els.tiktokSheet) els.tiktokSheet.hidden = true;
+  }
+  function setTiktokStatus(text, state = 'offline') {
+    if (!els.tiktokStatus) return;
+    els.tiktokStatus.textContent = text;
+    els.tiktokStatus.dataset.state = state;
+    if (els.tiktokBtn) els.tiktokBtn.dataset.state = state;
+  }
+  els.tiktokBtn?.addEventListener('click', openTiktok);
+  els.tiktokClose?.addEventListener('click', closeTiktok);
+  els.tiktokSheet?.addEventListener('click', (e) => {
+    if (e.target === els.tiktokSheet) closeTiktok();
+  });
+  els.tiktokConnect?.addEventListener('click', () => {
+    const username = (els.tiktokUser?.value || '').trim();
+    if (!username) {
+      setTiktokStatus('Type the TikTok username first.', 'error');
+      els.tiktokUser?.focus();
+      return;
+    }
+    setTiktokStatus(`Connecting to @${username.replace(/^@+/, '')}…`, 'connecting');
+    onTiktokConnect?.(username);
+  });
+  els.tiktokDisconnect?.addEventListener('click', () => {
+    setTiktokStatus('Disconnecting…', 'connecting');
+    onTiktokDisconnect?.();
+  });
+  els.tiktokUser?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') els.tiktokConnect?.click();
+  });
 
   els.muteBtn?.addEventListener('click', () => {
     muted = !muted;
@@ -290,6 +334,16 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
     const map = { connected: ['live', `@${st.username || 'tiktok'} · LIVE`], connecting: ['connecting', st.message || 'Connecting…'], error: ['error', st.message || 'Connection error'], offline: ['offline', 'Not connected'] };
     const [cls, label] = map[st.connector] || map.offline;
     setStatus(cls, label);
+    setTiktokStatus(
+      st.connector === 'connected'
+        ? `Connected to @${st.username || 'tiktok'} — LIVE`
+        : st.connector === 'connecting'
+          ? st.message || 'Connecting…'
+          : st.connector === 'error'
+            ? st.message || 'Connection error'
+            : 'Not connected',
+      st.connector === 'connected' ? 'live' : st.connector === 'connecting' ? 'connecting' : st.connector === 'error' ? 'error' : 'offline',
+    );
     setStats(state.stats || {});
     setViewers(state.viewers || []);
     syncFeed(state.feed || []);
@@ -322,6 +376,9 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike } = {}) {
     applyState,
     diag,
     hideStart,
+    openTiktok,
+    closeTiktok,
+    setTiktokStatus,
     get muted() {
       return muted;
     },

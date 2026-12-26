@@ -12,7 +12,7 @@
 | Disk | ~120 MB with `node_modules`, ~2.2 MB for the built game, plus the audio and avatar cache |
 
 **The backend is mandatory.** Static hosting (GitHub Pages, Netlify, plain S3)
-cannot receive TikTok LIVE events, cannot hold the admin token and cannot synthesise
+cannot receive TikTok LIVE events and cannot synthesise
 the server voice. The stage is a browser page, but the show runs on the Node server.
 
 ## 2. Install and run
@@ -36,8 +36,11 @@ Open:
 - on-screen sound self-test (also lists both audio URLs and the 403 case) — `http://localhost:3000/?diag=1` (AudioContext,
   server MP3 decode, media element, device voice, one Santa line)
 
-The admin token is printed once at startup and saved to `data/admin-token.txt`
-(mode 0600). Set `ADMIN_TOKEN` in `.env` to choose your own.
+**No password is needed by default.** The operator panel opens immediately and the
+stage's **TikTok** button connects a username directly. Set `ADMIN_TOKEN` in `.env`
+(or the host's environment) to lock every admin action behind that password; see
+[SECURITY.md](../SECURITY.md) for the exact rules. An existing
+`data/admin-token.txt` from older versions is ignored.
 
 ### From an Android phone on the same Wi-Fi
 
@@ -59,7 +62,7 @@ a working default; the game starts with no `.env` at all.
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP/WebSocket port |
 | `HOST` | `0.0.0.0` | Bind address |
-| `ADMIN_TOKEN` | generated | Admin password. Empty = generate in `data/admin-token.txt` |
+| `ADMIN_TOKEN` | empty (open) | Optional admin password. Empty = panel and TikTok connect are open |
 | `TIKTOK_USERNAME` | empty | Prefill / auto-connect username |
 | `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot |
 | `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for flows that need a signed-in session |
@@ -113,7 +116,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 80 automated tests (`node:test`) |
+| `npm test` | 85 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |
@@ -164,7 +167,7 @@ clear-memory,check-comment}` and `/api/log`. Avatars: `/avatar/:uid`. Audio:
 | Stage says “WebGL could not start” | Browser/GPU blocks WebGL 2. Use Chrome on Android, close heavy tabs, disable “Lite mode” |
 | No sound until a tap | Android autoplay policy — tap **Enter the workshop** |
 | Voice is robotic | The Edge voice was unreachable and the device voice is speaking; check the panel’s voice line and server logs |
-| “Admin token required” | Log in with the token from `data/admin-token.txt`; the panel stores it in `localStorage` |
+| “Admin password required” | Only when `ADMIN_TOKEN` is set: type it in the panel (stored in `localStorage`) |
 | Connect fails: “not LIVE” | Start the LIVE first; the connector only reads an active room |
 | Connect fails: signature errors | Unofficial API change; update `tiktok-live-connector`, or configure a signing key as described in `DEPLOYMENT.md` |
 | Avatars are coloured initials | TikTok’s signed URL expired or hotlink-blocked; the fallback is intentional. Cached avatars keep working for 10 minutes |

@@ -29,19 +29,11 @@ const bool = (v, d) => (v === undefined || v === '' ? d : /^(1|true|yes|on)$/i.t
 const DATA_DIR = path.resolve(ROOT, env.DATA_DIR || 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-/** Admin token: from env, else generated once and kept in data/admin-token.txt. */
+/** Optional admin password. Empty by default on purpose: a single-operator
+ *  stream should not need a password to type a TikTok username. Set ADMIN_TOKEN
+ *  to lock the operator panel and every admin action behind it. */
 function adminToken() {
-  if (env.ADMIN_TOKEN && env.ADMIN_TOKEN.trim()) return env.ADMIN_TOKEN.trim();
-  const file = path.join(DATA_DIR, 'admin-token.txt');
-  try {
-    const token = fs.readFileSync(file, 'utf8').trim();
-    if (token.length >= 16) return token;
-  } catch {
-    /* generate below */
-  }
-  const token = crypto.randomBytes(18).toString('base64url');
-  fs.writeFileSync(file, token + '\n', { mode: 0o600 });
-  return token;
+  return (env.ADMIN_TOKEN || '').trim();
 }
 
 export const config = {
