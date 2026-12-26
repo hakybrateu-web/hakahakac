@@ -92,6 +92,13 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   and asks a follow-up about the same thing. A question outside the workshop gets
   an honest "I do not know" that quotes the question back, instead of a random
   Christmas line.
+- **He answers in the language of the comment.** A Serbian comment gets a Serbian
+  reply with Serbian pools (`server/serbian.js`) and the Serbian neural voice
+  `sr-RS-NicholasNeural`; an English comment gets an English reply and
+  `en-GB-RyanNeural`. The language follows the comment word for word — no
+  English sentence after a Serbian opener. If the server voice is unavailable the
+  browser speaks the line with a voice for that language (on Android, a RHVoice
+  Serbian voice is used automatically when installed).
 - Emergency stop, clear memory, AI on/off, voice on/off, volume, speed and voice
   selection, all live from the admin panel.
 - Session memory per viewer (returning viewer, last topic, counts) with a visible,
@@ -150,8 +157,9 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 
 **Portrait stage UI** (`index.html`, `src/ui.js`, `src/styles.css`)
 - Full-screen 9:16, safe-area aware, no black bars.
-- A gold call to action under Santa's chin — **TALK TO SANTA, ASK HIM ANYTHING!** —
-  so viewers know the way in is a comment.
+- A gold call to action in the bottom-right corner — **TALK TO SANTA, ASK HIM
+  ANYTHING!** — so viewers know the way in is a comment, while Santa's face stays
+  clear.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
   join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
   mute and sound test, plus a **TikTok** button that opens a username sheet with

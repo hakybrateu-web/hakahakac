@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.3.1 — he answers in your language
+
+**Serbian comments get Serbian answers.** `server/serbian.js` holds a full set of
+Serbian pools — 22 topics with answers and follow-up questions, social lines
+(greeting, thanks, love, compliment, goodbye, joke, song, rudeness, small talk),
+name and age, gifts by size and streak, and an honest "ne znam" that quotes the
+question. A Serbian comment never gets an English body any more; `lang` travels
+with every reply, from `analyzeComment()` to the queue to the stage.
+
+**The voice follows the language.** Lines tagged `sr` are synthesized with
+`sr-RS-NicholasNeural` (new `TTS_VOICE_SR`, `config.tts.voiceSr`); English lines
+keep `en-GB-RyanNeural`. The TTS cache key already includes the voice, so the two
+never collide. In the browser fallback, a Serbian line is read with an installed
+Serbian voice — RHVoice on Android counts — and `utterance.lang` is set to
+`sr-RS` instead of `en-GB`.
+
+**A failed Serbian voice never mutes English.** If the Serbian voice cannot be
+synthesized, that one line falls back to the stage voice instead of tripping the
+circuit breaker.
+
+**The call to action moved.** "TALK TO SANTA, ASK HIM ANYTHING!" now sits in the
+bottom-right corner instead of across Santa's face, and the chat feed stops
+short of that corner.
+
+**Small fixes.** `settings.version` reports the real package version, the
+understanding test expects a Serbian age in Serbian ("devet"), and there are new
+language tests for detection, replies, gift language and voice selection.
+
 ## 1.3.0 — he reads the comment, and only speaks when there is one
 
 **Silence unless there is something to react to.** Santa now speaks for exactly

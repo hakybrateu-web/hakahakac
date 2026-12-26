@@ -71,8 +71,14 @@ export class VoicePlayer {
     return this.voices;
   }
 
-  scoreVoice(v) {
+  scoreVoice(v, lang = 'en') {
     let score = 0;
+    const want = String(lang || 'en').slice(0, 2).toLowerCase();
+    // A Serbian line must go to a Serbian voice (RHVoice on Android, or any
+    // installed sr voice); English scoring would pick an English voice and read
+    // Serbian text with English phonemes.
+    if (new RegExp('^' + want + '[-_]', 'i').test(v.lang || '')) score += 20;
+    if (want !== 'en') return score + (v.localService ? 1 : 0);
     if (/^en[-_]/i.test(v.lang)) score += 4;
     if (/^en[-_]GB/i.test(v.lang)) score += 6;
     if (/^en[-_]US/i.test(v.lang)) score += 2;
@@ -84,16 +90,20 @@ export class VoicePlayer {
     return score;
   }
 
-  pickVoice() {
+  pickVoice(lang = 'en') {
     if (!this.voices.length) this.loadVoices();
-    if (this.voiceName) {
+    // A hand-picked voice is an English-language choice; a Serbian line must not
+    // be read by it.
+    if (this.voiceName && lang === 'en') {
       const found = this.voices.find((v) => v.name === this.voiceName);
       if (found) return found;
     }
+    const want = String(lang || 'en').slice(0, 2).toLowerCase();
+    const matching = this.voices.filter((v) => new RegExp('^' + want + '[-_]', 'i').test(v.lang || ''));
     const english = this.voices.filter((v) => /^en/i.test(v.lang));
-    const pool = english.length ? english : this.voices;
+    const pool = matching.length ? matching : english.length ? english : this.voices;
     if (!pool.length) return null;
-    return [...pool].sort((a, b) => this.scoreVoice(b) - this.scoreVoice(a))[0];
+    return [...pool].sort((a, b) => this.scoreVoice(b, lang) - this.scoreVoice(a, lang))[0];
   }
 
   setVoice(name) {
@@ -253,10 +263,17 @@ export class VoicePlayer {
 
   playSynth(msg) {
     const settings = this.getSettings();
-    const voice = this.pickVoice();
+    const lang = msg.lang === 'sr' ? 'sr' : 'en';
+    const picked = this.pickVoice(lang);
+    // If no Serbian voice is installed (stock desktop Chrome, most iPhones),
+    // leave the choice to the browser by lang instead of forcing an English
+    // voice onto Serbian text.
+    const matching = picked && new RegExp('^' + lang + '[-_]', 'i').test(picked.lang || '');
+    const voice = lang === 'en' || matching ? picked : null;
     const speech = new SynthSpeech({
       text: msg.text,
       voice,
+      lang: lang === 'sr' ? 'sr-RS' : 'en-GB',
       rate: (settings.rate || 1) * 0.98,
       pitch: (settings.pitch ?? 0.82) + (settings.voicePitch || 0),
       volume: settings.volume ?? 0.9,

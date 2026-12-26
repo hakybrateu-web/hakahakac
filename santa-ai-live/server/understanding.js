@@ -9,14 +9,14 @@ const SOCIAL_RULES = [
   ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|kako si|kako ste|what'?s up|sup)\b/i],
   ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|glup|budala|sram te|ruzan|mrzim te)\b/i],
   ['love', /\b(?:i love you|love u|ily|volim te|te quiero|volim vass?)\b/i],
-  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|super si|bravo)\b/i],
+  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|super si|dobar si|car si|bravo)\b/i],
   ['thanks', /\b(?:thank you|thanks|thx|hvala|gracias|obrigado|fala)\b/i],
-  ['goodbye', /\b(?:bye|goodbye|good night|goodnight|see you|later|gn|laku noc|dovi[dđ]enja|cao)\b/i],
-  ['greet', /\b(?:hi+|hey+|hello+|yo|zdravo|hola|merhaba|ciao|bonjour|salam|selam|dobar dan|dobro vece|dobro jutro|good (?:morning|evening|afternoon)|merry christmas|sretan bozic|srecan bozic)\b/i],
+  ['goodbye', /\b(?:bye|goodbye|good night|goodnight|see you|later|gn|laku noc|laku noć|dovi[dđ]enja|dovidjenja|vidimo se)\b/i],
+  ['greet', /\b(?:hi+|hey+|hello+|yo|zdravo|cao|ćao|hola|merhaba|ciao|bonjour|salam|selam|dobar dan|dobro vece|dobro veče|dobro jutro|good (?:morning|evening|afternoon)|merry christmas|sretan bozic|srecan bozic|srećan božić)\b/i],
   ['wish', /\b(?:i want|i wish|can i (?:have|get)|give me|my present|my gift|for christmas i|zelim|želim|hocu|hoću)\b/i],
   ['language', /\b(?:speak (?:spanish|serbian|german|french|italian|turkish|portuguese)|merry christmas in|another language)\b/i],
   ['joke', /\b(?:jokes?|funny|make me laugh|something funny|vic|smesno|nasmej)\b/i],
-  ['song', /\b(?:sing|song|carol|music|jingle bells|silent night|pesma|pesmu|pevaj|muzika)\b/i],
+  ['song', /\b(?:sing|song|carol|music|jingle bells|silent night|pesm\w*|peva\w*|zapeva\w*|otpeva\w*|muzika)\b/i],
   ['followask', /\b(?:follow me|follow back|can you follow|follow my|zaprati)\b/i],
   ['likeask', /\b(?:like my|like this|send likes|more likes|lajkuj)\b/i],
 ];
@@ -190,7 +190,7 @@ export const TOPICS = [
   {
     id: 'animals',
     label: 'the animals',
-    pattern: /\b(?:dogs?|cats?|pets?|animals?|pas\b|psi\b|mack\w*|mačk\w*|ljubim\w*)\b/i,
+    pattern: /\b(?:dogs?|cats?|pets?|animals?|pas\b|psa\b|psu\b|psom\b|psi\b|mack\w*|mačk\w*|ljubim\w*)\b/i,
     answers: [
       'No dogs at the North Pole. The reindeer are jealous enough already, and a dog would want to ride up front.',
       'We have reindeer, twelve elves and one very senior cat who runs the cocoa kitchen.',
@@ -309,7 +309,9 @@ export const TOPICS = [
   },
 ];
 
-const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|volim|hvala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|mnogo|bas|baš|sad|sada|ti|vas|vaš)\b/i;
+// Diacritics are the easy signal; most of the audience types without them, so
+// the word list matters more than the accents.
+const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta)\b/i;
 const SPANISH_HINTS = /[ñ¿¡]|\b(?:hola|gracias|feliz|navidad|como|estas|estás|quiero|amor|bien)\b/i;
 
 const STOPWORDS = new Set([

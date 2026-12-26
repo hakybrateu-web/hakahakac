@@ -22,8 +22,8 @@ function makeGame(overrides = {}) {
   const sent = [];
   const tts = {
     spoken: [],
-    async synthesize(text) {
-      this.spoken.push(text);
+    async synthesize(text, opts = {}) {
+      this.spoken.push({ text, ...opts });
       return { url: '/tts/' + 'a'.repeat(20) + '.mp3', estimateMs: 500 };
     },
     status: () => ({ engine: 'edge', ready: true, failures: 0 }),
@@ -72,8 +72,21 @@ test('a real chat question becomes one spoken line with audio and a caption', as
   assert.match(said[0].audioUrl, /^\/tts\//);
   assert.equal(said[0].viewer.displayName, 'Marko');
   assert.ok(tts.spoken.length === 1);
+  assert.equal(tts.spoken[0].lang, 'en', 'English lines use the English voice');
   const feedText = game.state().feed.find((f) => f.kind === 'santa');
   assert.equal(feedText.text, said[0].text);
+  game.stop();
+});
+
+test('a Serbian comment is spoken by the Serbian voice, an English one is not', async () => {
+  const { game, sent, tts } = makeGame();
+  game.ingest(chat('u3', 'Ana', 'zdravo santa'));
+  await wait(150);
+  const said = speaks(sent);
+  assert.equal(said.length, 1, 'the Serbian comment gets exactly one answer');
+  assert.equal(said[0].lang, 'sr', 'the stage must know the line is Serbian');
+  assert.match(said[0].text, /[čćšđž]|Zdravo|zdravo/i, 'the answer itself is Serbian');
+  assert.equal(tts.spoken[0].lang, 'sr');
   game.stop();
 });
 

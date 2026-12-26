@@ -57,6 +57,9 @@ export const config = {
   tts: {
     engine: (env.TTS_ENGINE || 'auto').toLowerCase(), // auto | edge | browser | off
     voice: env.TTS_VOICE || 'en-GB-RyanNeural',
+    // Serbian comments are answered in Serbian with the Serbian neural voice.
+    // Any Edge/Azure voice name works; this one is the male Serbian voice.
+    voiceSr: env.TTS_VOICE_SR || 'sr-RS-NicholasNeural',
     rate: env.TTS_RATE || '-8%',
     pitch: env.TTS_PITCH || '-12Hz',
     volume: env.TTS_VOLUME || '+0%',

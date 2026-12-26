@@ -166,9 +166,10 @@ export class AudioSpeech {
 }
 
 export class SynthSpeech {
-  constructor({ text, voice, rate = 1, pitch = 0.85, volume = 1, onEnd = () => {}, onStart = () => {} }) {
+  constructor({ text, voice, lang = '', rate = 1, pitch = 0.85, volume = 1, onEnd = () => {}, onStart = () => {} }) {
     this.text = String(text || '');
     this.voice = voice || null;
+    this.lang = lang || '';
     this.rate = clamp(rate, 0.6, 1.6);
     this.pitch = pitch;
     this.volume = volume;
@@ -193,9 +194,9 @@ export class SynthSpeech {
     this.utterance = new SpeechSynthesisUtterance(this.text);
     if (this.voice) {
       this.utterance.voice = this.voice;
-      this.utterance.lang = this.voice.lang || 'en-GB';
+      this.utterance.lang = this.lang || this.voice.lang || 'en-GB';
     } else {
-      this.utterance.lang = 'en-GB';
+      this.utterance.lang = this.lang || 'en-GB';
     }
     this.utterance.rate = this.rate;
     this.utterance.pitch = this.pitch;
