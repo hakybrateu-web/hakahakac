@@ -74,7 +74,7 @@ weights onto the procedural jaw, lips, tongue and brows. The coarticulation laye
   `admin.css` — portrait stage UI and operator panel.
 - `scripts/{dev,preview,softrender}.mjs` — dev runner and the CPU preview renderer
   used in this sandbox.
-- `tests/*.test.js` — 78 automated tests.
+- `tests/*.test.js` — 79 automated tests.
 
 ## 6. Asset permissions summary
 

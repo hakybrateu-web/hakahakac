@@ -6,6 +6,7 @@
 //    always available on Android Chrome).
 // 3. Voice off: captions only, no audio, mouth stays still.
 import { AudioSpeech, SynthSpeech, loadVisemeModel } from './lipsync/session.js';
+import { AmplitudeMouth } from './lipsync/mouth.js';
 
 const PREFERRED = [
   /google uk english male/i,
@@ -139,10 +140,19 @@ export class VoicePlayer {
     const settings = this.getSettings();
     const useAudio = !msg.forceSilent && settings.voiceEnabled !== false && msg.audioUrl && settings.ttsEngine !== 'browser' && this.ctx;
     if (useAudio) {
-      this.playAudio(msg).catch((err) => {
+      this.playAudio(msg).catch(async (err) => {
         this.lastError = String((err && err.message) || err).slice(0, 160);
-        console.warn('[voice] audio failed, falling back to the device voice', err);
-        this.playSynth(msg);
+        console.warn('[voice] WebAudio playback failed, trying the media element', err);
+        // Android Chrome occasionally refuses decodeAudioData on a valid MP3;
+        // an <audio> element with a media-element source plays the same file and
+        // still feeds the mouth through an analyser.
+        try {
+          await this.playElement(msg);
+        } catch (err2) {
+          this.lastError = String((err2 && err2.message) || err2).slice(0, 160);
+          console.warn('[voice] media element failed too, using the device voice', err2);
+          this.playSynth(msg);
+        }
       });
     } else if (!msg.forceSilent && settings.voiceEnabled !== false && window.speechSynthesis && settings.ttsEngine !== 'off') {
       this.playSynth(msg);
@@ -172,6 +182,55 @@ export class VoicePlayer {
     this.spokenWith = 'server-voice';
     speech.start();
     this.engineLog.push({ at: Date.now(), engine: 'server-voice', chars: msg.text.length });
+  }
+
+  async playElement(msg) {
+    const ctx = this.ctx;
+    if (!ctx || !msg.audioUrl) throw new Error('no audio context');
+    const settings = this.getSettings();
+    const el = document.createElement('audio');
+    el.preload = 'auto';
+    el.crossOrigin = 'anonymous';
+    el.src = msg.audioUrl;
+    el.volume = Math.max(0, Math.min(1, settings.volume ?? 0.9));
+    el.playbackRate = Math.max(0.6, Math.min(1.6, settings.rate || 1));
+    const src = ctx.createMediaElementSource(el);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.45;
+    src.connect(analyser).connect(ctx.destination);
+    const amp = new AmplitudeMouth();
+    const self = this;
+    const speech = {
+      el,
+      update(dt) {
+        const mouth = amp.update(analyser, dt);
+        return { ...mouth, smile: 0.2, brow: 0 };
+      },
+      get energy() {
+        return Math.min(1, amp.rms * 3);
+      },
+      stop() {
+        try {
+          el.pause();
+        } catch {
+          /* ignore */
+        }
+      },
+    };
+    this.current = speech;
+    this.spokenWith = 'server-voice';
+    el.addEventListener('ended', () => self.finish(msg, 'audio-element'), { once: true });
+    el.addEventListener(
+      'error',
+      () => {
+        self.lastError = 'the audio element could not load the line';
+        self.finish(msg, 'failed');
+      },
+      { once: true },
+    );
+    await el.play();
+    this.engineLog.push({ at: Date.now(), engine: 'server-voice-element', chars: msg.text.length });
   }
 
   playSynth(msg) {
