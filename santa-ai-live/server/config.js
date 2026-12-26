@@ -85,6 +85,9 @@ export const config = {
   tiktok: {
     username: env.TIKTOK_USERNAME || '',
     autoConnect: bool(env.TIKTOK_AUTO_CONNECT, false),
+    // Reconnect the last LIVE after a restart or deploy, so chat does not end
+    // silently while the stream is still running. TIKTOK_RESUME=0 disables it.
+    resume: bool(env.TIKTOK_RESUME, true),
     // tiktok-live-connector options that help on restricted networks
     sessionId: env.TIKTOK_SESSION_ID || '',
     ttTargetIdc: env.TIKTOK_TT_TARGET_IDC || '',

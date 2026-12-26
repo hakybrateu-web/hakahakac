@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mapEvent, normalizeUsername, profilePicture, chatText, createTikTokSource } from '../server/tiktok.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { mapEvent, normalizeUsername, profilePicture, chatText, createTikTokSource, lastConnection } from '../server/tiktok.js';
 import { config as baseConfig } from '../server/config.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -226,4 +229,42 @@ test('connector v2.6 options are shaped the way the library expects', async () =
   });
   assert.equal(opts.enableExtendedGiftInfo, true);
   await src.disconnect();
+});
+
+test('a restart resumes the LIVE the operator last connected', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'santa-resume-'));
+  try {
+    const { src, statuses } = sourceWithFake({ dataDir: dir });
+    assert.equal(lastConnection({ dataDir: dir }), null, 'nothing remembered before the first connect');
+
+    await src.connect('@santaclaus');
+    await wait(20);
+    const saved = lastConnection({ dataDir: dir });
+    assert.equal(saved.username, 'santaclaus');
+    assert.ok(saved.at > 0);
+
+    // A deploy/shutdown disconnect must keep the memory: that is what makes the
+    // next boot reconnect instead of going quiet mid-show.
+    await src.disconnect({ silent: true });
+    assert.ok(lastConnection({ dataDir: dir }), 'silent disconnect keeps the session');
+
+    // An explicit Disconnect from the operator forgets it.
+    await src.connect('@santaclaus');
+    await src.disconnect();
+    assert.equal(lastConnection({ dataDir: dir }), null);
+    assert.equal(statuses.at(-1).status, 'offline');
+
+    // A stale memory (older than six hours) is ignored.
+    fs.writeFileSync(
+      path.join(dir, 'tiktok-session.json'),
+      JSON.stringify({ username: 'santaclaus', at: Date.now() - 7 * 60 * 60 * 1000 }),
+    );
+    assert.equal(lastConnection({ dataDir: dir }), null);
+
+    // Corrupt files must never throw at boot.
+    fs.writeFileSync(path.join(dir, 'tiktok-session.json'), '{not json');
+    assert.equal(lastConnection({ dataDir: dir }), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

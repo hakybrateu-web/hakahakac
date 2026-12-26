@@ -6,6 +6,8 @@
 // in README.md and shown in the admin panel.
 //
 // All payload mapping lives in mapEvent() so it can be tested without TikTok.
+import fs from 'node:fs';
+import path from 'node:path';
 import { logger } from './log.js';
 
 /** Read the first profile picture URL from the many shapes the API uses. */
@@ -128,6 +130,52 @@ export function mapEvent(event, msg = {}) {
     }
     default:
       return null;
+  }
+}
+
+const REMEMBER_FILE = 'tiktok-session.json';
+const REMEMBER_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+function rememberFile(config) {
+  return config?.dataDir ? path.join(config.dataDir, REMEMBER_FILE) : null;
+}
+
+/**
+ * Last LIVE the operator connected, so a server restart (or a deploy) does not
+ * silently end the show's chat. Written on connect, deleted on an explicit
+ * disconnect, ignored when it is older than six hours or TIKTOK_RESUME=0.
+ */
+export function lastConnection(config) {
+  const file = rememberFile(config);
+  if (!file) return null;
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!saved?.username || !Number.isFinite(saved.at)) return null;
+    if (Date.now() - saved.at > REMEMBER_MAX_AGE_MS) return null;
+    return { username: normalizeUsername(saved.username), at: saved.at, roomId: saved.roomId || null };
+  } catch {
+    return null;
+  }
+}
+
+function remember(config, { username, roomId }) {
+  const file = rememberFile(config);
+  if (!file) return;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ username, roomId: roomId || null, at: Date.now() }));
+  } catch (err) {
+    logger.debug('tiktok', 'could not remember the connection', { error: String(err && err.message) });
+  }
+}
+
+function forget(config) {
+  const file = rememberFile(config);
+  if (!file) return;
+  try {
+    fs.unlinkSync(file);
+  } catch {
+    /* already gone */
   }
 }
 
@@ -259,6 +307,7 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
         client.connect(),
         new Promise((_, reject) => setTimeout(() => reject(new Error('TikTok did not answer within 45 seconds.')), 45000).unref?.()),
       ]);
+      remember(config, { username, roomId: state.roomId });
       return { ok: true };
     } catch (err) {
       const message = err?.message || String(err);
@@ -290,7 +339,12 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
         logger.debug('tiktok', 'disconnect threw', { error: String(err && err.message) });
       }
     }
-    if (!silent) setStatus({ status: 'offline', message: 'Disconnected.', since: null });
+    // An explicit Disconnect is the operator saying "stop remembering this LIVE".
+    // A silent disconnect is a shutdown/redeploy, so the session survives it.
+    if (!silent) {
+      forget(config);
+      setStatus({ status: 'offline', message: 'Disconnected.', since: null });
+    }
     return { ok: true };
   }
 

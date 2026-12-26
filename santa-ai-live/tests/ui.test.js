@@ -97,3 +97,9 @@ test('the stage tells viewers what to do, in a line next to Santa', () => {
   assert.match(css, /\.santa-cta-pill\s*\{[^}]*text-transform:\s*uppercase/, 'the line is set in uppercase');
   assert.match(css, /\.santa-cta\s*\{[^}]*pointer-events:\s*none/, 'the call to action must not swallow taps');
 });
+
+test('a stage with no TikTok connection says so instead of looking broken', () => {
+  const ui = read('src/ui.js');
+  assert.match(ui, /TikTok is not connected/, 'the footer must explain why no comments arrive');
+  assert.match(ui, /tap TikTok so Santa can read the comments/);
+});

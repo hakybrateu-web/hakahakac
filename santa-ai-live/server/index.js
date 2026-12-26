@@ -13,7 +13,7 @@ import { safeEqual, checkToken, isOpen } from './auth.js';
 import { logger, recentLog, onLog } from './log.js';
 import { createGame } from './game.js';
 import { createTts } from './tts.js';
-import { createTikTokSource } from './tiktok.js';
+import { createTikTokSource, lastConnection } from './tiktok.js';
 import { createLlm } from './llm.js';
 import { checkComment } from './moderation.js';
 
@@ -458,6 +458,14 @@ server.listen(config.port, config.host, () => {
   if (config.allowSimulation) logger.warn('server', 'SIMULATION MODE is enabled - test events are allowed (they are labelled TEST on screen).');
   if (config.tiktok.autoConnect && config.tiktok.username) {
     tiktok.connect(config.tiktok.username).catch((err) => logger.error('tiktok', 'auto connect failed', { error: String(err) }));
+  } else if (config.tiktok.resume) {
+    // A deploy restarts this process; without this the LIVE chat simply stops and
+    // every comment is lost until someone taps Connect again.
+    const saved = lastConnection(config);
+    if (saved) {
+      logger.info('tiktok', `resuming @${saved.username} from the last session`);
+      tiktok.connect(saved.username).catch((err) => logger.warn('tiktok', 'resume failed', { error: String(err) }));
+    }
   }
 });
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.2 — the show survives a restart
+
+**Fixed — a deploy silently ended the chat.** Restarting the server (every
+deploy, crash or host restart) dropped the TikTok connection and nothing brought
+it back, so comments stopped until someone tapped Connect. The connector now
+remembers the last LIVE it connected to (timestamped, six hours max, in
+`DATA_DIR/tiktok-session.json`) and reconnects on boot. An explicit **Disconnect**
+forgets it; a deploy/shutdown keeps it. `TIKTOK_RESUME=0` opts out.
+
+**Added — an honest footer.** When TikTok is not connected the stage now says
+“TikTok is not connected — tap TikTok so Santa can read the comments”, instead of
+leaving viewers to conclude that Santa is ignoring them.
+
+**Tests:** 102 automated.
+
 ## 1.2.1 — comments actually arrive
 
 **Fixed — Santa ignored every comment.** `tiktok-live-connector` 2.6 emits the
