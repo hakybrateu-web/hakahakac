@@ -86,3 +86,14 @@ test('the operator panel can always get back to Santa', () => {
   const stageTest = read('src/main.js');
   assert.match(stageTest, /api\/voice-test/, 'TEST must use the real server voice');
 });
+
+test('the stage tells viewers what to do, in a line next to Santa', () => {
+  const html = read('index.html');
+  const cta = /id="santaCta"[\s\S]*?Talk to Santa, ask him anything!/i.exec(html);
+  assert.ok(cta, 'index.html needs the "Talk to Santa, ask him anything!" call to action');
+  assert.match(html, /class="santa-cta"/, 'the call to action needs its overlay wrapper');
+  const css = read('src/styles.css');
+  assert.match(css, /\.santa-cta\s*\{[^}]*position:\s*absolute/, 'the call to action must float over the 3D stage');
+  assert.match(css, /\.santa-cta-pill\s*\{[^}]*text-transform:\s*uppercase/, 'the line is set in uppercase');
+  assert.match(css, /\.santa-cta\s*\{[^}]*pointer-events:\s*none/, 'the call to action must not swallow taps');
+});
