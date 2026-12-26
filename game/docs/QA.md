@@ -1,0 +1,28 @@
+# Verification record — 2026-12-26
+
+## Scope and results
+
+| Check | Result |
+| --- | --- |
+| Clean dependency install | `npm ci --no-audit --no-fund` on Linux x64, Node 22.22.3 / npm 10.9.8: 86 packages installed successfully. `package-lock.json` is committed. |
+| `npm run typecheck` | Passed, no TypeScript diagnostics. |
+| `npm test` | **28/28 passed** on the final clean-build verification run. Uses the Node test runner + TSX. |
+| `npm run build` | Passed: rasterized authored sprites, production Vite client, bundled Node server. Vite warns the Phaser-containing JS chunk is **~1.235 MB minified / ~342 kB gzip**, above its generic 500 kB advisory; this is not a build failure. |
+| `npm run audit` | Passed: **41 runtime asset references** resolve to shipped files and have expected magic bytes; browser code uses relative URLs. |
+| `npm audit --omit=dev --audit-level=moderate` | No known production dependency advisories reported at test time (0 total). This is time-dependent, not a security guarantee. |
+| Production server HTTP | `npm start` served the built HTML, PNGs/fonts/audio, `/api/status`, and WebSocket on the same port. A strict CSP initially blocked Phaser's image Blob URLs; it was corrected to allow `img-src blob:`, and the production mobile smoke test was repeated with **zero** console/page/request errors and visible boss/player/background sprites. |
+| Synthetic Chromium browser checks | Linux headless Chromium, mobile viewports **390×844**, **360×780 at DPR 3** (Honor 8X-class dimensions), **320×640**, and desktop **1440×900**: 9:16 canvas fits frame, no horizontal overflow, ranking names/damage and boss art visible, simulation status clearly marked, settings and scrollable small-screen modal accessible, sliders and sound toggle respond, synthetic Rose gift deploys pilot, and `?renderer=canvas` renders via Canvas. Zero captured page errors or failed requests after the CSP fix. |
+| LIVE-mode local startup | Started the built Node app in LIVE mode on a separate port: initial status `idle` / zero fighters, DEV route 404, invalid creator 400, wrong Origin 403, local boss asset 200. **Did not contact TikTok or send real inputs.** |
+| Connector and gameplay tests | Instantiate installed `tiktok-live-connector@2.6.0` offline; feed v2.6-shaped LIKE/FOLLOW/GIFT/CHAT/MEMBER fixtures through an injected mock connector. Tests cover stable numeric IDs, batched likes, gift metadata and terminal streak dedup, follow-before-like, real-damage ranking, seven sequential levels, enemies/projectiles/death/redeploy, creator isolation/checkpoints, reconnect/stale listeners, size/origin/operator controls and avatar allowlisting. These are integration/fixture tests, **not** a successful real LIVE connection. |
+
+## Not verified / limitations
+
+- **No real LIVE stream was available in the sandbox**, and external TikTok/signing/CDN hosts were not accessible here. Real event delivery, LIVE room ID compatibility, current TikTok gift metadata, actual profile-image fetching and uptime **remain unverified**. The app reports offline/retry errors if its unofficial connector cannot connect; it never substitutes a simulation event for a real one.
+- **No physical Honor 8X** was available. The mobile results are emulated viewport/DPR checks on a Linux x64 host, not measured Android browser frame rate, thermal throttling, power management, or Termux background longevity. Canvas fallback is tested in headless Chromium, not that handset. The sound toggle was exercised, but audio was **not listened to** on a physical device.
+- The project is a **web game**, not an Android APK, and does not broadcast its own TikTok video. A creator must stream/share the game window using their normal LIVE workflow. Termux or another Node host is required for the LIVE backend; a static website alone is not enough.
+- Connector 2.6.0 is unofficial, declares AGPL-3.0-only (with upstream Section 7 exceptions noted in `ASSET_CREDITS.md`), and uses an outside signer for username-based WebSocket access. TikTok/signing/region restrictions can break it without advance notice; the project intentionally does not require paid keys, subscriptions, TikTok cookies or passwords. A supported, reliable first-party API was not available to validate.
+- After restart, level, fighter upgrades, ranking and event IDs restore per creator, but the **current boss and each fighter's HP restart at full** instead of resuming a mid-fight frame. This avoids an inconsistent half-restored projectile/enemy battle. Offline LIVE combat pauses. Only the most recent 6000 processed message IDs are checkpointed; very old replayed messages may not remain deduplicated indefinitely.
+- Portrait URLs from unknown CDNs, missing metadata and image failures produce a helmet fallback; the server will not proxy arbitrary origins. Unpriced gifts do not invent a diamond value or grant value-based tiers. At narrow 320 px widths long leaderboard names/amounts may visually ellipsize; the full username remains in the accessible card label and title.
+- The server is designed for a single Node process with persistent writable `data/`. Multi-process synchronization, cloud hosting configuration and a long-duration real audience load test were **not** implemented. The client renders at most 72 fighters; further participant records can still progress server-side but will not all be simultaneously visible. For large LIVE rooms a real-device/server load test is needed.
+
+The game's [`README`](../README.md) gives exact launch, simulation, LIVE and Android steps. [`ASSET_CREDITS`](../ASSET_CREDITS.md) lists shipped asset origins and licences. The unrelated restaurant-site source archive and root Next starter remain untouched by the game implementation.
