@@ -115,6 +115,21 @@ test('the voice test can check the Serbian voice separately', async () => {
   else assert.ok(body.tts, 'a no must still explain the engine state');
 });
 
+test('fingerprinted assets are cached for a year, HTML is always revalidated', async () => {
+  const fsMod = await import('node:fs');
+  const pathMod = await import('node:path');
+  const { config } = await import('../server/config.js');
+  const assets = pathMod.join(config.publicDir, 'assets');
+  if (!fsMod.existsSync(assets)) return; // no build in this checkout
+  const file = fsMod.readdirSync(assets).find((f) => f.endsWith('.js'));
+  assert.ok(file, 'the build must emit at least one script');
+  const assetRes = await fetch(`${base}/assets/${file}`);
+  assert.equal(assetRes.status, 200);
+  assert.match(assetRes.headers.get('cache-control') || '', /immutable/, 'hashed assets can be kept');
+  const htmlRes = await fetch(base + '/');
+  assert.match(htmlRes.headers.get('cache-control') || '', /no-cache/, 'the stage HTML must never be stale');
+});
+
 test('with no ADMIN_TOKEN configured the operator API is open (no password)', async () => {
   const { config } = await import('../server/config.js');
   assert.equal(config.adminToken, '', 'the test run must not have a password configured');

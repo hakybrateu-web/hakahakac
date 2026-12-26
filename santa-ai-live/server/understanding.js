@@ -6,8 +6,8 @@
 // line. Everything here is pure and unit-tested.
 
 const SOCIAL_RULES = [
-  ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|kako si|kako ste|what'?s up|sup)\b/i],
-  ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|glup|budala|sram te|ruzan|mrzim te)\b/i],
+  ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|kako si|kako ste|kako si danas|what'?s up|sup|sta radis|šta radiš|what are you doing)\b/i],
+  ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|glup\w*|budala|kreten\w*|mamlaz|sram te|ruzan|ružan|mrzim te|bled si|bleda si|bledo|smrdi\w*|seljak|seljacino|seljačino|majmun\w*|magar\w*|konj\w*|picka|pička|kurac|jebem|jebo|sranje|govno|govna|mars|mrs|gubi se|nosi se|cuti|ćuti|lazov|lažov|prevarant|smece|smeće|debil\w*|idiot\w*)\b/i],
   ['love', /\b(?:i love you|love u|ily|volim te|te quiero|volim vass?)\b/i],
   ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|super si|dobar si|car si|bravo)\b/i],
   ['thanks', /\b(?:thank you|thanks|thx|hvala|gracias|obrigado|fala)\b/i],
@@ -23,7 +23,7 @@ const SOCIAL_RULES = [
 
 const WH_WORDS = [
   ['why', /\b(?:why|zasto|zašto|zarem)\b/i],
-  ['where', /\b(?:where|gde|gdje|kuda)\b/i],
+  ['where', /\b(?:where|gde|gdje|kuda|odakle)\b/i],
   ['when', /\b(?:when|kada|kad)\b/i],
   ['who', /\b(?:who|ko|koga)\b/i],
   ['howmany', /\b(?:how many|how much|koliko)\b/i],
@@ -52,7 +52,7 @@ export const TOPICS = [
   {
     id: 'gift',
     label: 'presents',
-    pattern: /\b(?:gifts?|presents?|presents? list|what will i get|will i get|am i getting|poklon\w*|poklone|dobijam|dobit cu)\b/i,
+    pattern: /\b(?:gifts?|presents?|presents? list|what will i get|will i get|am i getting|what did you bring|poklon\w*|poklone|dobijam|dobit cu|sta si mi doneo|šta si mi doneo|doneo si mi)\b/i,
     answers: [
       'I cannot say the present out loud, that would spoil it. But I wrote your name in the good ink this year.',
       'The sleigh is loaded, the list is checked twice, and your parcel is somewhere in the middle wrapped in red.',
@@ -65,7 +65,7 @@ export const TOPICS = [
   {
     id: 'santa_real',
     label: 'whether I am real',
-    pattern: /\b(?:santa (?:is not|isn'?t|isnt|not) real|is santa real|santa realan|you (?:are|r) (?:fake|not real)|are you (?:real|fake|true)|you don'?t exist|izmi[sš]ljotina|nisi stvaran|jesi li stvaran)\b/i,
+    pattern: /\b(?:santa (?:is not|isn'?t|isnt|not) real|is santa real|santa realan|you (?:are|r) (?:fake|not real)|are you (?:real|fake|true)|you don'?t exist|izmi[sš]ljotina|nisi stvaran|(?:jesi li|jel|da li si) (?:stvaran|stvarna|pravi|prava)|jel si stvaran)\b/i,
     answers: [
       'Real enough to eat four cookies and blame the elves. Real enough is all that matters at Christmas.',
       'If I were not real, who eats the cookies you leave out? Exactly. The elves have an alibi and it is not a good one.',
@@ -76,7 +76,7 @@ export const TOPICS = [
   {
     id: 'mrs_claus',
     label: 'Mrs Claus',
-    pattern: /\b(?:mrs\.? claus|missus claus|your wife|married|zena|supruga|gospodja klaus)\b/i,
+    pattern: /\b(?:mrs\.? claus|missus claus|your wife|married|zena|zenu|ženu|supruga|suprugu|ozenjen|oženjen|gospodja klaus)\b/i,
     answers: [
       'Mrs Claus runs the workshop. I am mostly the face on the sleigh and the taste tester.',
       'She does the accounts, the letters and the worrying. I do the ho ho ho.',
@@ -98,7 +98,7 @@ export const TOPICS = [
   {
     id: 'workshop',
     label: 'the North Pole',
-    pattern: /\b(?:workshop|north pole|where (?:do|are) you (?:live|from)|your home|radionica|severni pol|gde zivis|gdje zivis)\b/i,
+    pattern: /\b(?:workshop|north pole|where (?:do|are) you (?:live|from)|your home|radionica|severni pol|gde zivis|gdje zivis|odakle si|odakle ste|odakle)\b/i,
     answers: [
       'The North Pole. Warm inside, unreasonable outside, and the elves complain about both.',
       'My workshop sits at the North Pole, next to the sleigh park and the cocoa kitchen.',
@@ -120,7 +120,7 @@ export const TOPICS = [
   {
     id: 'name',
     label: 'my name',
-    pattern: /\b(?:your name|who are you|what are you called|introduce yourself|call you|kako se zoves|kako se zoveš|tvoje ime)\b/i,
+    pattern: /\b(?:your name|who are you|what are you called|introduce yourself|call you|ko si ti|ko ste vi|kako se zoves|kako se zoveš|tvoje ime)\b/i,
     answers: [
       'Santa Claus. Father Christmas to some, Papa Noel to others, and "the beard" to the reindeer.',
       'I am Santa. This is my workshop, that is my fire, and you are my guest.',
@@ -202,7 +202,7 @@ export const TOPICS = [
   {
     id: 'sleigh',
     label: 'the sleigh',
-    pattern: /\b(?:sleigh|sled|saonice|sanke|sani|carriage)\b/i,
+    pattern: /\b(?:sleigh|sled|saonice|sanke|sani|carriage|letis|letiš|leti\b|litanje|poleti\w*)\b/i,
     answers: [
       'The sleigh is red, fast, and held together with good intentions and very good bolts.',
       'It seats one Santa, nine reindeer worth of luggage, and no elves, no matter what they say.',
@@ -274,7 +274,7 @@ export const TOPICS = [
   {
     id: 'sleep',
     label: 'Christmas Eve',
-    pattern: /\b(?:sleep|sleeping|spava\w*|spavam|bed|krevet)\b/i,
+    pattern: /\b(?:sleep|sleeping|spava\w*|spavam|bed|krevet|umoran|umorna|tired|odmaras)\b/i,
     answers: [
       'I do not sleep on Christmas Eve. I nap in the sleigh between roofs.',
       'Nine months of calm, one night of terrible scheduling. That is the job.',
@@ -286,7 +286,7 @@ export const TOPICS = [
   {
     id: 'school',
     label: 'school',
-    pattern: /\b(?:school|skola|škola|homework|domaci|domaći|class|ucenje|učenje)\b/i,
+    pattern: /\b(?:school|skol\w*|škol\w*|homework|domaci|domaći|class|ucenje|učenje)\b/i,
     answers: [
       'The elves go to school too, mostly for wrapping paper and mathematics.',
       'Homework first, then the fun. That is what I tell the elves, and they sulk.',
@@ -298,7 +298,7 @@ export const TOPICS = [
   {
     id: 'family',
     label: 'family',
-    pattern: /\b(?:family|mum|mom|mother|dad|father|sister|brother|kids?|children|porodica|mama|tata|sestra|brat|deca|djeca)\b/i,
+    pattern: /\b(?:family|mum|mom|mother|dad|father|sister|brother|kids?|children|porodica|mama|tata|sestra|sestru|sestre|brat|bracu|brata|deca|djeca)\b/i,
     answers: [
       'Family is the whole point of the season. Everything else is wrapping paper.',
       'I have the elves, Mrs Claus and nine reindeer. It is loud, but it is home.',
@@ -311,7 +311,7 @@ export const TOPICS = [
 
 // Diacritics are the easy signal; most of the audience types without them, so
 // the word list matters more than the accents.
-const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta)\b/i;
+const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|odakle|stvaran|stvarna|bracu|brata|sestru|zenu|ženu|umoran|umorna|radis|radiš|skolu|školu|letis|letiš|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta)\b/i;
 const SPANISH_HINTS = /[ñ¿¡]|\b(?:hola|gracias|feliz|navidad|como|estas|estás|quiero|amor|bien)\b/i;
 
 const STOPWORDS = new Set([
@@ -322,6 +322,7 @@ const STOPWORDS = new Set([
   'je', 'sam', 'si', 'smo', 'ste', 'su', 'li', 'da', 'sta', 'šta', 'kako', 'gde', 'gdje', 'kada',
   'zasto', 'zašto', 'volim', 'hvala', 'dobar', 'dobro', 'zdravo', 'cao', 'ćao', 'mnogo', 'bas', 'baš',
   'ti', 'vas', 'vaš', 'se', 'na', 'u', 'i', 'a', 'o', 'za', 'od', 'do', 'po', 'iz', 'sa', 'sto', 'što',
+  'ovo', 'ono', 'to', 'ovaj', 'ova', 'ove', 'ovde', 'tu', 'tamo', 'this', 'that', 'these', 'those', 'here', 'there',
 ]);
 
 /** Language guess, only as good as it needs to be for a Christmas stream. */
@@ -362,6 +363,40 @@ export function quoteSnippet(text, maxWords = 7) {
  */
 const NAME_INTRO = /\b(?:my name is|i am called|call me|ime mi je|zovem se)\s+([\p{L}][\p{L}'-]{1,24})/iu;
 const AGE_INTRO = /\b(?:i am|i'?m|im|imam)\s+(\d{1,2})\s*(?:years? old|yo|godin\w*)?\b/iu;
+
+
+const URLISH = /\b(?:https?:\/\/|www\.)\S+/i;
+const CHAR_REPEAT = /(.)\1{4,}/u;
+
+/**
+ * Is this comment a real sentence? Numbers, keyboard mash and usernames with
+ * digits are not something Santa can answer, and reading them back sounds like
+ * gibberish, so they are left alone.
+ */
+export function isMeaningful(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return false;
+  const letters = (text.match(/\p{L}/gu) || []).length;
+  const digits = (text.match(/\d/g) || []).length;
+  const words = text.split(/\s+/).filter(Boolean);
+  if (letters < 3) return false;
+  if (digits > 3) return false; // usernames, phone numbers, "2 1 8 1 9"
+  if (digits > letters) return false;
+  if (words.length >= 3 && digits / (letters + digits) > 0.35) return false;
+  if (CHAR_REPEAT.test(text)) return false;
+  return true;
+}
+
+/** A comment Santa may quote back: clean, readable, and not a wall of tokens. */
+export function isQuotable(raw) {
+  const text = String(raw || '').trim();
+  if (!isMeaningful(text)) return false;
+  if (URLISH.test(text)) return false;
+  if ((text.match(/\d/g) || []).length > 2) return false;
+  if (/[|{}\[\]<>_=+*\\/]{2,}/.test(text)) return false;
+  if (!/\p{L}{2,}/u.test(text)) return false;
+  return true;
+}
 
 export function analyzeComment(raw) {
   const text = String(raw || '').trim();
@@ -405,6 +440,8 @@ export function analyzeComment(raw) {
     statedName,
     statedAge,
     words: text.split(/\s+/).filter(Boolean).length,
+    meaningful: isMeaningful(text),
+    quotable: isQuotable(text),
   };
 }
 

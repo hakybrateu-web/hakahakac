@@ -12,6 +12,9 @@ function makeGame(overrides = {}) {
     replyCooldownMs: 0,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
+    commentWindowMs: 40,
+    commentStaleMs: 30000,
+    commentBufferMax: 20,
     idleMinMs: 60 * 60 * 1000,
     idleMaxMs: 60 * 60 * 1000,
     allowSimulation: true,
@@ -90,6 +93,63 @@ test('a Serbian comment is spoken by the Serbian voice, an English one is not', 
   game.stop();
 });
 
+test('comments are presented one window at a time, not one reply per comment', async () => {
+  const { game, sent } = makeGame();
+  game.ingest(chat('u20', 'Ana', 'hello there'));
+  game.ingest(chat('u21', 'Marko', 'what is your favourite cookie'));
+  game.ingest(chat('u22', 'Iva', 'zdravo santa'));
+  await wait(160);
+  assert.equal(speaks(sent).length, 1, 'one comment per window, the rest wait their turn');
+  // Santa is still talking, so nothing else starts until the stage says he stopped.
+  await wait(120);
+  assert.equal(speaks(sent).length, 1, 'no reply starts while he is still speaking');
+  game.endSpeech(speaks(sent)[0].id);
+  await wait(200);
+  assert.equal(speaks(sent).length, 2, 'the next window presents the next comment');
+  game.stop();
+});
+
+test('a window picks the question over a plain hello', async () => {
+  const { game, sent } = makeGame();
+  game.ingest(chat('u23', 'Ana', 'hello'));
+  game.ingest(chat('u24', 'Marko', 'where do you live'));
+  await wait(160);
+  const said = speaks(sent);
+  assert.equal(said.length, 1);
+  assert.match(said[0].text, /North Pole|workshop|chimney|reindeer/i, 'the question gets the slot');
+  game.stop();
+});
+
+test('the operator test comment speaks at once instead of waiting for a window', async () => {
+  const { game, sent } = makeGame({ commentWindowMs: 60000 });
+  game.ingest({ ...chat('test:op', 'Operator', 'hello santa'), test: true });
+  await wait(120);
+  assert.equal(speaks(sent).length, 1, 'a test comment is heard immediately');
+  game.stop();
+});
+
+test('gibberish is never spoken, even though it is shown in chat', async () => {
+  const { game, sent } = makeGame();
+  game.ingest(chat('u25', 'scarface2', 'scarface2 2 1 8 1 9 ko ovog gifta da mi je,'));
+  game.ingest(chat('u26', 'x', 'AAAAAAAAAAAA'));
+  game.ingest(chat('u27', 'y', '1234567890'));
+  await wait(200);
+  assert.equal(speaks(sent).length, 0, 'nothing to answer, so Santa stays quiet');
+  assert.ok(game.state().feed.some((f) => f.kind === 'comment'), 'the chat still shows what was written');
+  game.stop();
+});
+
+test('an insult gets a warm comeback instead of being repeated', async () => {
+  const { game, sent } = makeGame();
+  game.ingest(chat('u28', 'maki', 'BLED SI KO KAČKAVALJ'));
+  await wait(160);
+  const said = speaks(sent);
+  assert.equal(said.length, 1);
+  assert.doesNotMatch(said[0].text, /KAČKAVALJ|BLED/i, 'Santa never repeats the insult');
+  assert.match(said[0].text, /toplo|veselo|irvasi|polako|osećanja/i);
+  game.stop();
+});
+
 test('AI off silences autonomous speech, but the operator test button still speaks', async () => {
   const { game, sent } = makeGame();
   game.updateSettings({ aiEnabled: false });
@@ -161,7 +221,7 @@ test('a like burst updates the counters without speaking', async () => {
 test('emergency stop cancels the in-flight line and clears the queue', async () => {
   const { game, sent } = makeGame();
   game.ingest(chat('u5', 'Petar', 'sing me a song'));
-  await wait(100);
+  await wait(160);
   assert.equal(speaks(sent).length, 1);
   assert.ok(game.state().speaking);
   game.emergencyStop();
@@ -181,6 +241,9 @@ test('a stop during TTS synthesis prevents the line from playing afterwards', as
     replyCooldownMs: 0,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
+    commentWindowMs: 40,
+    commentStaleMs: 30000,
+    commentBufferMax: 20,
     idleMinMs: 1e9,
     idleMaxMs: 1e9,
     timings: { ...baseConfig.timings, tickMs: 20 },
@@ -192,7 +255,7 @@ test('a stop during TTS synthesis prevents the line from playing afterwards', as
     broadcast: (m) => sent.push(m),
   });
   game.ingest(chat('u6', 'Iva', 'what is your favourite cookie'));
-  await wait(60); // tick picks it up, synthesis hangs
+  await wait(120); // the comment window picks it up, synthesis hangs
   game.emergencyStop();
   release();
   await wait(120);
@@ -207,7 +270,7 @@ test('settings are clamped and broadcast, and turning AI off cancels speech', as
   assert.equal(s.rate, 1.6);
   assert.ok(sent.some((m) => m.t === 'settings'));
   game.ingest(chat('u7', 'Mina', 'hello there'));
-  await wait(100);
+  await wait(160);
   assert.equal(speaks(sent).length, 1);
   game.updateSettings({ aiEnabled: false });
   assert.equal(game.state().speaking, null);
@@ -218,7 +281,7 @@ test('settings are clamped and broadcast, and turning AI off cancels speech', as
 test('memory is real, inspectable and clearable', async () => {
   const { game } = makeGame();
   game.ingest(chat('u8', 'Sara', 'are you real santa'));
-  await wait(80);
+  await wait(160);
   let state = game.state();
   assert.equal(state.viewers.length, 1);
   assert.equal(state.viewers[0].displayName, 'Sara');
@@ -235,7 +298,7 @@ test('memory is real, inspectable and clearable', async () => {
 test('test events are labelled so the operator can never mistake them for LIVE', async () => {
   const { game, sent } = makeGame();
   game.ingest({ ...chat('test:ana', 'Ana', 'hello'), test: true });
-  await wait(100);
+  await wait(160);
   const said = speaks(sent);
   assert.equal(said.length, 1);
   assert.equal(said[0].test, true);

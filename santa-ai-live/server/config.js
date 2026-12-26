@@ -48,6 +48,11 @@ export const config = {
   maxLineChars: num(env.MAX_LINE_CHARS, 230),
   replyCooldownMs: num(env.REPLY_COOLDOWN_MS, 1400),
   chatReplyCooldownMs: num(env.CHAT_REPLY_COOLDOWN_MS, 6500),
+  // Comments are collected and presented to Santa in windows, like a host
+  // reading a few messages from chat, instead of one reply per comment.
+  commentWindowMs: num(env.COMMENT_WINDOW_MS, 10000),
+  commentStaleMs: num(env.COMMENT_STALE_MS, 45000),
+  commentBufferMax: num(env.COMMENT_BUFFER_MAX, 60),
   perViewerChatCooldownMs: num(env.PER_VIEWER_CHAT_COOLDOWN_MS, 22000),
   // Santa only reacts: comments, likes and gifts. Unprompted lines are off by
   // default so he never looks like a greeting machine; both can be re-enabled

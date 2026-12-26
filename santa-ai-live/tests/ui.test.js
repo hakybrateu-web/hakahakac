@@ -103,6 +103,25 @@ test('the stage tells viewers what to do, in a line next to Santa', () => {
   assert.match(ctaCss[1], /bottom:/, 'the call to action is anchored to the bottom corner');
   assert.doesNotMatch(ctaCss[1], /left:\s*50%/, "the call to action must not cover Santa's face");
   assert.doesNotMatch(ctaCss[1], /top:\s*31%/, "the call to action must not cover Santa's face");
+  // Santa's caption owns the bottom of the stage, so the pill steps aside while
+  // he speaks instead of sitting on top of his words.
+  assert.match(css, /\.santa-cta\.is-away\s*\{[^}]*opacity:\s*0/, 'the pill hides while he speaks');
+  assert.match(read('src/ui.js'), /cta\?\.classList\.add\('is-away'\)/, 'showCaption moves the pill away');
+  assert.match(read('src/ui.js'), /cta\?\.classList\.remove\('is-away'\)/, 'hideCaption brings it back');
+  // The chat feed stops short of that corner.
+  const chatCss = /\.chat\s*\{([^}]*)\}/.exec(css);
+  assert.ok(chatCss && /right:\s*4[0-9]%/.test(chatCss[1]), 'the chat feed leaves the corner to the pill');
+});
+
+test('join cards stay small and quiet so they never take over the stage', () => {
+  const css = read('src/styles.css');
+  const card = /\.join-card\s*\{([^}]*)\}/.exec(css);
+  assert.ok(card, '.join-card must have a rule');
+  const font = Number((/font-size:\s*([\d.]+)px/.exec(card[1]) || [])[1]);
+  assert.ok(font > 0 && font <= 11, `join cards must stay small, got ${font}px`);
+  assert.match(card[1], /border-radius:\s*999px/, 'join cards are pills, not boxes');
+  const ui = read('src/ui.js');
+  assert.match(ui, /joinLayer\.children\.length > 2/, 'at most two join cards on screen');
 });
 
 test('a stage with no TikTok connection says so instead of looking broken', () => {
