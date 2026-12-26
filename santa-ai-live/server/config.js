@@ -52,10 +52,6 @@ export const config = {
   // Santa only reacts: comments, likes and gifts. Unprompted lines are off by
   // default so he never looks like a greeting machine; both can be re-enabled
   // here, in .env, or live from the operator panel.
-  greetJoins: bool(env.GREET_JOINS, false),
-  idleChatter: bool(env.IDLE_CHATTER, false),
-  idleMinMs: num(env.IDLE_MIN_MS, 18000),
-  idleMaxMs: num(env.IDLE_MAX_MS, 42000),
   maxQueue: num(env.MAX_QUEUE, 12),
   // Text to speech (server side is optional - the browser voice always works)
   tts: {

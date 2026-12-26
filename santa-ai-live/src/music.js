@@ -1,7 +1,8 @@
-// Workshop ambience: Jingle Bells on the bells over a soft pad and fireplace
-// crackle, all synthesised in the browser with WebAudio - no audio files, no
-// licences, no extra network requests. The tune (1857, public domain) lives in
-// the source as note numbers, so there is nothing to download or license.
+// Workshop ambience: Jingle Bells on the bells over a soft pad, synthesised in
+// the browser with WebAudio - no audio files, no licences, no extra network
+// requests. The tune (1857, public domain) lives in the source as note numbers,
+// so there is nothing to download or license. No noise generators: viewers hear
+// the tune and Santa, nothing else.
 //
 // It only starts from a user gesture (mobile autoplay rules), ducks under
 // Santa's voice, and is silenced by the stage's mute button. Everything is
@@ -139,7 +140,6 @@ export class WorkshopMusic {
       const now = this.ctx.currentTime;
       this.nextChordAt = now + 0.05;
       this.nextNoteAt = now + 0.4;
-      this._startCrackle();
       this._tick();
       this.timer = setInterval(() => this._tick(), 500);
       return true;
@@ -281,34 +281,6 @@ export class WorkshopMusic {
     };
   }
 
-  _startCrackle() {
-    const ctx = this.ctx;
-    if (!ctx || this.crackle) return;
-    try {
-      const seconds = 2;
-      const buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < data.length; i += 1) {
-        // Sparse pops instead of constant hiss: reads as a fireplace, not a fan.
-        data[i] = Math.random() < 0.0018 ? (Math.random() * 2 - 1) * 0.9 : 0;
-      }
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 1500;
-      filter.Q.value = 0.7;
-      const gain = ctx.createGain();
-      gain.gain.value = 0.5;
-      src.connect(filter).connect(gain).connect(this.master);
-      src.start();
-      this.crackle = { src, gain, filter };
-    } catch {
-      /* no fireplace, no problem */
-    }
-  }
-
   setVolume(v) {
     if (typeof v === 'number' && Number.isFinite(v)) this.volume = Math.max(0, Math.min(1, v));
     this._applyGain();
@@ -330,11 +302,5 @@ export class WorkshopMusic {
     this.playing = false;
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
-    try {
-      this.crackle?.src.stop();
-    } catch {
-      /* ignore */
-    }
-    this.crackle = null;
   }
 }

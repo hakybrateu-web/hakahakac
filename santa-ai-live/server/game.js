@@ -13,9 +13,12 @@ import { logger } from './log.js';
 
 const FEED_MAX = 70;
 const TOPIC_LABELS = {
-  reindeer: 'my reindeer', joke: 'a joke', wish: 'your Christmas wish', food: 'the cookies',
-  weather: 'the snow', workshop: 'the North Pole', age: 'my age', mrs_claus: 'Mrs Claus',
-  elves: 'the elves', song: 'a Christmas song', naughty: 'the nice list', santa_real: 'whether I am real',
+  reindeer: 'my reindeer', food: 'the food', weather: 'the snow', workshop: 'the North Pole',
+  age: 'my age', mrs_claus: 'Mrs Claus', elves: 'the elves', naughty: 'the nice list',
+  santa_real: 'whether I am real', gift: 'the presents', toys: 'the toys', sleigh: 'the sleigh',
+  chimney: 'the chimneys', beard: 'the beard', tree: 'the tree', letters: 'the letters',
+  magic: 'the Christmas magic', sleep: 'Christmas Eve', school: 'school', family: 'family',
+  time: 'Christmas', name: 'my name',
 };
 
 /** Turn an already-mapped connector/admin event into the single shape the game uses. */
@@ -77,8 +80,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     ttsEngine: config.tts.engine, // auto | edge | browser | off
     lipSync: true,
     subtitles: true,
-    greetJoins: config.greetJoins, // welcome new viewers out loud (default off)
-    idleChatter: config.idleChatter, // unprompted lines in a quiet room (default off)
   };
   const status = {
     connector: 'offline', // offline | connecting | connected | error
@@ -91,21 +92,14 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   let speaking = null; // { id, text, viewerId, until }
   let lastSpeechEnd = 0;
   let lastChatReply = 0;
-  let lastLikeThanks = 0;
   let lastGiftAt = 0;
   let lastStateAt = 0;
-  let idleAt = Date.now() + randIdle();
   let seq = 0;
   let epoch = 0; // bumped by every stop/flush so an in-flight TTS cannot start afterwards
   const timers = new Set();
   const pendingGift = new Map(); // streakId -> {event, timer}
   const pendingLikes = new Map(); // uniqueId -> {count, timer, viewer}
-  const joinBuffer = { names: [], viewers: [], timer: null, test: false };
   const cooldowns = new Map(); // uniqueId -> last chat reply ts
-
-  function randIdle() {
-    return config.idleMinMs + Math.random() * Math.max(300, config.idleMaxMs - config.idleMinMs);
-  }
 
   function later(fn, ms) {
     const t = setTimeout(() => {
@@ -334,7 +328,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     const wasId = speaking.id;
     speaking = null;
     lastSpeechEnd = Date.now();
-    idleAt = Date.now() + randIdle();
     if (reason !== 'skip') logger.debug('game', 'speech ended', { id: wasId, reason });
     emitState(true);
     setTimeout(() => {
@@ -394,37 +387,10 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     const viewer = viewerFor(evt.user, { test: evt.test });
 
     if (evt.type === 'join') {
+      // Seen, counted, shown as a card - never spoken. Santa speaks only when a
+      // comment needs answering or a gift needs thanking.
       stats.joins++;
       pushFeed({ kind: 'join', viewer: { ...mini(viewer), returning: viewer.returning }, test: evt.test });
-      if (settings.aiEnabled && settings.greetJoins) {
-        // Batch a burst of joins into one greeting instead of ten.
-        joinBuffer.viewers.push(viewer);
-        joinBuffer.test = joinBuffer.test || evt.test;
-        if (!joinBuffer.timer) {
-          joinBuffer.timer = later(() => {
-            const list = joinBuffer.viewers.splice(0, 3);
-            const test = joinBuffer.test;
-            joinBuffer.timer = null;
-            joinBuffer.test = false;
-            if (!list.length) return;
-            if (list.length === 1) {
-              const v = list[0];
-              let line = dialogue.forEvent('join', v, {}, {});
-              if (v.returning && v.memory.lastTopic && Math.random() < 0.5) {
-                const label = TOPIC_LABELS[v.memory.lastTopic];
-                if (label) line.text = `${line.text} Last time you asked me about ${label}.`.slice(0, config.maxLineChars);
-              }
-              enqueue({ ...line, kind: 'join', viewer: mini(v), viewerLabel: v.displayName, test });
-            } else {
-              const names = list.map((v) => v.sayName || v.displayName);
-              const joined = names.length === 2 ? names.join(' and ') : `${names[0]}, ${names[1]} and ${names[2]}`;
-              const line = dialogue.forEvent('join', list[0], {}, { groupNames: joined });
-              enqueue({ ...line, kind: 'join', viewer: mini(list[0]), viewerLabel: joined, test });
-            }
-            emitState(true);
-          }, config.timings.joinBatchMs);
-        }
-      }
       emitState();
       return { ok: true, viewer: viewer.uniqueId };
     }
@@ -433,7 +399,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       stats.follows++;
       viewer.memory.followed = true;
       pushFeed({ kind: 'follow', viewer: mini(viewer), test: evt.test });
-      respond('follow', viewer, {}, { busy });
       emitState();
       return { ok: true };
     }
@@ -441,14 +406,12 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (evt.type === 'share') {
       stats.shares++;
       pushFeed({ kind: 'share', viewer: mini(viewer), test: evt.test });
-      respond('share', viewer, {}, { busy });
       emitState();
       return { ok: true };
     }
 
     if (evt.type === 'subscribe') {
       pushFeed({ kind: 'subscribe', viewer: mini(viewer), test: evt.test });
-      respond('subscribe', viewer, {}, { busy });
       emitState();
       return { ok: true };
     }
@@ -502,10 +465,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         pendingLikes.delete(viewer.uniqueId);
         const batch = pending.count;
         broadcast({ t: 'likes', data: { uniqueId: viewer.uniqueId, count: batch, total: stats.likes } });
-        if (settings.aiEnabled && Date.now() - lastLikeThanks > 25000 && batch >= 5) {
-          lastLikeThanks = Date.now();
-          respond('like', viewer, { count: batch }, { busy });
-        }
         emitState();
       }, config.timings.likeBatchMs);
       pendingLikes.set(viewer.uniqueId, pending);
@@ -579,10 +538,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
 
   function tickOnce() {
     const now = Date.now();
-    if (!speaking && settings.aiEnabled && settings.idleChatter && queue.length === 0 && now > idleAt && now - lastGiftAt > 12000) {
-      idleAt = now + randIdle();
-      respond('idle', null, {});
-    }
     if (speaking && now > speaking.until) endSpeech(speaking.id, 'timeout');
     speakNext().catch((err) => logger.error('game', 'speakNext failed', { error: String(err) }));
     // Keep session memory from growing without bound on a very long stream.
@@ -601,7 +556,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     normalizeEvent,
     endSpeech,
     updateSettings(patch = {}) {
-      for (const key of ['aiEnabled', 'voiceEnabled', 'volume', 'rate', 'voiceName', 'ttsEngine', 'lipSync', 'subtitles', 'greetJoins', 'idleChatter']) {
+      for (const key of ['aiEnabled', 'voiceEnabled', 'volume', 'rate', 'voiceName', 'ttsEngine', 'lipSync', 'subtitles']) {
         if (patch[key] !== undefined) settings[key] = patch[key];
       }
       settings.volume = Math.max(0, Math.min(1, Number(settings.volume) || 0));
@@ -613,8 +568,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       settings.voiceEnabled = !!settings.voiceEnabled;
       settings.lipSync = !!settings.lipSync;
       settings.subtitles = !!settings.subtitles;
-      settings.greetJoins = !!settings.greetJoins;
-      settings.idleChatter = !!settings.idleChatter;
       if (!settings.aiEnabled) {
         epoch++;
         queue.length = 0;

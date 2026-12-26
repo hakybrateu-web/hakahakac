@@ -133,8 +133,6 @@ function renderState() {
   const s = state.settings || {};
   setChecked('aiEnabled', s.aiEnabled);
   setChecked('voiceEnabled', s.voiceEnabled);
-  setChecked('greetJoins', s.greetJoins);
-  setChecked('idleChatter', s.idleChatter);
   setChecked('lipSync', s.lipSync);
   setRange('volume', s.volume, (v) => `${Math.round(v * 100)}%`);
   setRange('rate', s.rate, (v) => `${Number(v).toFixed(2)}×`);
@@ -215,7 +213,7 @@ $('rate').addEventListener('input', (e) => {
   rateTimer = setTimeout(() => pushSettings({ rate: v }), 180);
 });
 
-for (const id of ['aiEnabled', 'voiceEnabled', 'lipSync', 'greetJoins', 'idleChatter']) {
+for (const id of ['aiEnabled', 'voiceEnabled', 'lipSync']) {
   $(id).addEventListener('change', (e) => pushSettings({ [id]: e.target.checked }));
 }
 

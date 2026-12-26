@@ -37,11 +37,13 @@ test('intent recognition covers the questions viewers actually ask', () => {
   }
 });
 
-test('event lines use the viewer name and gift', () => {
+test('gift lines use the viewer name and the gift', () => {
   const d = engine();
-  const join = d.forEvent('join', viewer);
-  assert.ok(join.text.length > 12);
   const gift = d.forEvent('gift', viewer, { giftName: 'Rose', count: 1, coins: 5 });
+  assert.equal(d.forEvent('join', viewer), null, 'joins are not spoken');
+  assert.equal(d.forEvent('follow', viewer), null);
+  assert.equal(d.forEvent('like', viewer, { count: 9 }), null);
+  assert.equal(d.forEvent('idle', viewer), null);
   assert.match(gift.text, /Rose/);
   assert.match(gift.text, /Ana/);
   assert.ok(gift.priority >= 80);
@@ -85,21 +87,23 @@ test('unknown questions are answered honestly without inventing facts', () => {
   assert.equal(line.mood, 'thoughtful');
 });
 
-test('statements are sometimes left alone so the stream is not a wall of speech', () => {
+test('comments with nothing to answer are left alone', () => {
   const d = engine();
-  let spoken = 0;
-  for (let i = 0; i < 40; i++) if (d.forChat(viewer, 'i like trains', {})) spoken++;
-  assert.ok(spoken > 4 && spoken < 36, `expected partial replies, got ${spoken}/40`);
+  for (const text of ['ok', 'lol', 'first', '❤️', 'nice']) {
+    assert.equal(d.forChat(viewer, text, {}), null, `${text} must not be answered with a random line`);
+  }
+  // ...while a subject or a question always gets an answer.
+  assert.ok(d.forChat(viewer, 'i like reindeer', {}));
+  assert.ok(d.forChat(viewer, 'how old are you?', {}));
 });
 
 test('no unresolved slots leak into speech', () => {
   const d = engine();
   const texts = [
-    d.forEvent('join', viewer).text,
     d.forEvent('gift', viewer, { giftName: 'Rose', count: 3, coins: 3 }).text,
-    d.forEvent('follow', viewer).text,
     d.forChat(viewer, 'hello', {}).text,
     d.forChat(viewer, 'how old are you', {}).text,
+    d.forChat(viewer, 'what is the capital of Peru?', {}).text,
   ];
   for (const t of texts) assert.doesNotMatch(t, /\{[a-z]+\}/i, t);
 });

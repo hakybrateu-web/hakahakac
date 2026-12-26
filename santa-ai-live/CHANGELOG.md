@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.3.0 — he reads the comment, and only speaks when there is one
+
+**Silence unless there is something to react to.** Santa now speaks for exactly
+two things: a comment, and a gift. Joins, follows, shares, subscribes and likes
+still update the stage, the feed cards and the counters, but never produce a
+sentence. The idle chatter feature is gone (setting, admin switch and code), and
+so is the like thank-you. A comment that is just "ok", "lol" or an emoji produces
+no speech at all, instead of a random Christmas line.
+
+**The brain actually reads the comment.** New `server/understanding.js`:
+- language detection (English, Serbian/Bosnian/Croatian, Spanish),
+- question shape: what / where / when / why / how / how many / who / yes-no,
+- a 22-subject knowledge base (reindeer, presents, food, weather, the workshop,
+  age, the nice list, toys, sleigh, chimney, beard, tree, letters, magic, sleep,
+  school, family …) with several answers each and a follow-up question,
+- the viewer's own word is echoed when it is specific ("pizza?"),
+- questions outside the workshop get an honest "I do not know" that quotes the
+  actual question, instead of inventing a fact,
+- Serbian comments are answered with a Serbian courtesy line first
+  ("Zdravo!", "Nema na čemu!", "Srećan Božić!").
+
+The random acknowledgement/name-callout/follow-up filler, the 35 % random reply
+to plain statements and the separate legacy intent engine are gone; the same
+analysis now drives answers, memory labels and the old intent vocabulary.
+
+**No more fire hiss.** The fireplace noise generator was removed from the
+ambience: viewers hear Jingle Bells and Santa, nothing else.
+
+**Tests:** 118 automated (was 104), including a silence contract ("only comments
+and gifts are ever spoken"), a "no noise generator" guard and seven tests for the
+understanding layer.
+
 ## 1.2.3 — the phone reconnects too
 
 The server keeps no disk across a redeploy on the hosting this show runs on, so

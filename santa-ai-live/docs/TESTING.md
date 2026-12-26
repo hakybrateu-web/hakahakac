@@ -37,7 +37,8 @@ Raw output: [`docs/test-run.txt`](test-run.txt).
 | `tests/auth.test.js` | 3 | Open mode accepts anyone (no password); a configured token is required and compared exactly; `safeEqual` is length-safe and never throws |
 | `tests/moderation.test.js` | 9 | Links/scams/slurs/injection blocked; profanity shown but never repeated; sensitive topics deflected; usernames sanitised; speech text cleaned; avatar hosts restricted |
 | `tests/dialogue.test.js` | 9 | 15 real-world intents classified correctly; gift tiers and streak wording; 30 questions yield ≥ 8 distinct answers; no unresolved `{slots}`; Christmas countdown |
-| `tests/game.test.js` | 15 | Event normalisation; blocked comments hidden; chat → one spoken line with audio; AI-off silence but working test button; gift streak merging; join batching; like aggregation; emergency stop; stop during TTS; settings clamping; memory clear; TEST labelling; connector status; idle chatter with no viewer; TikTok room totals |
+| `tests/game.test.js` | 21 | Event normalisation; blocked comments hidden; chat → one spoken line with audio; AI-off silence but working test button; gift streak merging; joins/follows/shares/subscribes/likes never spoken; likes aggregated without speech; quiet room stays quiet; emergency stop; stop during TTS; settings clamping; memory clear; TEST labelling; connector status; TikTok room totals |
+| `tests/understanding.test.js` | 11 | Language/question/topic detection (English + Serbian), a 21-topic knowledge base, answers really about the subject, unknown questions quoting the question, echo of the viewer's own word, Serbian courtesy lines, legacy intent vocabulary |
 | `tests/tiktok.test.js` | 8 | Real payload mapping (chat/gift/member/social/follow/share/like/roomUser/streamEnd); profile-picture shapes; username parsing; connect → connected → disconnect; reconnect after a drop; friendly offline error; v2.6 session/signing options; invalid username never hits the network |
 | `tests/lipsync.test.js` | 6 | The 1 MB viseme model parses (16 kHz, 80 mels, 22 classes); detector emits ordered viseme events from synthetic audio; text timeline ordering and rate scaling; coarticulation weights bounded; Oculus → rig mapping |
 | `tests/llm.test.js` | 5 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies |
@@ -95,8 +96,8 @@ Run these in order on a phone and a laptop. Each line is an observable result.
 **Real LIVE**
 10. Start a LIVE on a test account; admin → enter username → **Connect** → pill turns
     green with the room.
-11. Join with a second account → a join card and a greeting within ~2 s; three quick
-    joins produce **one** group greeting.
+11. Join with a second account → a join card appears and Santa stays quiet (joins
+    are never spoken).
 12. Comment a question → reply within 6.5 s, name used correctly, no raw links or
     profanity repeated.
 13. Send a small gift → thank-you; send a repeated gift/streak → **one** merged
@@ -110,12 +111,14 @@ Run these in order on a phone and a laptop. Each line is an observable result.
 17. **AI off** → no autonomous speech; **Test dialogue** still speaks.
 18. **Emergency stop** while Santa is talking → audio stops instantly, queue empties,
     nothing new starts until the next event.
-19. **Clear memory** → viewers/feed reset, next greeting treats everyone as new.
+19. **Clear memory** → viewers/feed reset, the next comment is treated as a first
+    meeting.
 20. Animation buttons → each gesture visibly plays (wave, laugh, thank, celebrate,
     surprise, think, listen, dance, heart).
 21. Wrong token → “That token is not right.”; right token → dashboard.
 22. Refresh the stage → state, settings and viewers are restored from the server.
-23. Leave the room quiet for 45 s → one idle line appears (not a monologue).
+23. Leave the room quiet for 60 s → **nothing** is spoken; only comments and gifts
+    produce speech.
 
 **Compatibility**
 24. Android Chrome (Honor 8X or similar, 4 GB RAM) → playable frame rate; the

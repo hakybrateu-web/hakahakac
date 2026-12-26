@@ -79,11 +79,19 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   changing who is thanked.
 - Chat: one global reply every 6.5 s and one reply per viewer every 22 s; gift
   streaks are merged; like bursts are aggregated.
-- **Santa only speaks when there is something to react to**: he reads and answers
-  comments, and thanks likes and gifts. Joins appear as feed cards but are never
-  spoken, and there are no idle/prompted lines. Operators can re-enable greetings
-  (`GREET_JOINS=1`) or idle chatter (`IDLE_CHATTER=1`), or flip the two switches in
-  the admin panel.
+- **Santa speaks only for comments and gifts** — nothing else, ever. Joins,
+  follows, shares, subscribes and likes update the stage and the counters but are
+  never spoken, and there are no idle or unprompted lines. A comment that has no
+  question and no recognisable subject is left alone rather than answered with
+  filler.
+- **He reads the comment.** `server/understanding.js` detects the language
+  (English, Serbian/Bosnian/Croatian, Spanish), the question shape
+  (what/where/when/why/how/yes-no) and the subject from a 22-topic knowledge base
+  (reindeer, presents, food, the sleigh, chimneys, the beard, school, family …).
+  The answer is built for that subject, can echo the viewer's own word ("pizza?"),
+  and asks a follow-up about the same thing. A question outside the workshop gets
+  an honest "I do not know" that quotes the question back, instead of a random
+  Christmas line.
 - Emergency stop, clear memory, AI on/off, voice on/off, volume, speed and voice
   selection, all live from the admin panel.
 - Session memory per viewer (returning viewer, last topic, counts) with a visible,
@@ -106,7 +114,8 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   with a spectral amplitude fallback for weak phones. For `speechSynthesis`, a
   phoneme timeline corrected by the engine's word-boundary events drives the mouth.
 - Background music (`src/music.js`): **Jingle Bells** on tuned bells over a soft
-  C–F–C–G pad, plus fireplace crackle, all synthesised with WebAudio. The tune was
+  C–F–C–G pad, all synthesised with WebAudio — no noise generators, so there is no
+  fireplace hiss under the voice. The tune was
   published in 1857 and is public domain, and it is stored in the source as note
   numbers — no audio files, no attribution, no licence to buy. It ducks under
   Santa's voice, follows the mute button, pauses when the tab is hidden, and
@@ -198,7 +207,7 @@ santa-ai-live/
 │   ├── net.js         WebSocket + REST client
 │   └── admin.js       operator panel
 ├── SECURITY.md        access model, what the server exposes publicly
-├── CHANGELOG.md       1.2.3 changes
+├── CHANGELOG.md       1.3.0 changes
 ├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
 ├── tests/             node:test suites (87 tests)

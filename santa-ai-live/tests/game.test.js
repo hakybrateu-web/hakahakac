@@ -121,28 +121,26 @@ test('by default a join is shown but never spoken', async () => {
   game.stop();
 });
 
-test('a burst of joins is greeted as a group when the operator enables it', async () => {
+test('joins never speak, even in a burst', async () => {
   const { game, sent } = makeGame();
-  game.updateSettings({ greetJoins: true });
   for (const [id, name] of [['a', 'Ada'], ['b', 'Bob'], ['c', 'Cid']]) {
     game.ingest({ type: 'join', user: { uniqueId: id, nickname: name } });
   }
-  await wait(140);
-  const said = speaks(sent);
-  assert.equal(said.length, 1, 'one greeting for three joins');
-  for (const name of ['Ada', 'Bob', 'Cid']) assert.match(said[0].text, new RegExp(name));
+  await wait(160);
+  assert.equal(speaks(sent).length, 0, 'joins are cards, not speech');
   assert.equal(game.state().stats.joins, 3);
+  assert.equal(game.state().feed.filter((f) => f.kind === 'join').length, 3);
   game.stop();
 });
 
-test('a like burst produces one aggregate broadcast and one thanks', async () => {
+test('a like burst updates the counters without speaking', async () => {
   const { game, sent } = makeGame();
   for (let i = 0; i < 7; i++) game.ingest({ type: 'like', user: { uniqueId: 'liker', nickname: 'Luka' }, count: 1 });
   await wait(140);
   const likes = sent.filter((m) => m.t === 'likes').map((m) => m.data);
   assert.equal(likes.length, 1);
   assert.equal(likes[0].total, 7);
-  assert.equal(speaks(sent).length, 1);
+  assert.equal(speaks(sent).length, 0, 'likes are thanked with a heart, not a sentence');
   assert.equal(game.state().stats.likes, 7);
   game.stop();
 });
@@ -255,21 +253,61 @@ test('TikTok room totals are used instead of double-counting likes and viewers',
   game.stop();
 });
 
-test('a quiet room stays quiet unless idle chatter is enabled', async () => {
-  const { game, sent } = makeGame({ idleMinMs: 10, idleMaxMs: 25 });
-  await wait(600);
-  assert.equal(speaks(sent).length, 0, 'no unprompted lines by default');
+test('a quiet room stays completely quiet', async () => {
+  const { game, sent } = makeGame();
+  await wait(700);
+  assert.equal(speaks(sent).length, 0, 'Santa never speaks unprompted');
   game.stop();
 });
 
-test('idle chatter speaks when the operator turns it on', async () => {
-  const { game, sent } = makeGame({ idleMinMs: 10, idleMaxMs: 25 });
-  game.updateSettings({ idleChatter: true });
-  await wait(900);
+test('follows, shares and subscribes are counted but not spoken', async () => {
+  const { game, sent } = makeGame();
+  const user = { uniqueId: 'fan', nickname: 'Fan' };
+  game.ingest({ type: 'follow', user });
+  game.ingest({ type: 'share', user });
+  game.ingest({ type: 'subscribe', user });
+  await wait(160);
+  assert.equal(game.state().stats.follows, 1);
+  assert.equal(game.state().stats.shares, 1);
+  assert.equal(speaks(sent).length, 0, 'only comments and gifts are spoken');
+  game.stop();
+});
+
+test('only comments and gifts are ever spoken', async () => {
+  // The silence contract, in one place: every other event type may update the
+  // stage, but must not put a single word in Santa's mouth.
+  const { game, sent } = makeGame();
+  const user = { uniqueId: 'silent', nickname: 'Silent' };
+  for (const type of ['join', 'follow', 'share', 'subscribe', 'like']) {
+    game.ingest({ type, user, count: 40 });
+  }
+  game.ingest({ type: 'viewer_count', viewerCount: 99 });
+  await wait(400);
+  assert.equal(speaks(sent).length, 0, 'non-comment events must stay silent');
+
+  game.ingest({ type: 'chat', user, text: 'how old are you santa?' });
+  await wait(120);
+  assert.equal(speaks(sent).length, 1, 'a question gets an answer');
+  assert.match(speaks(sent)[0].text, /old|age|seventeen|boots|calendar|cane/i);
+  // The stage confirms the end of a line; without it the queue would wait.
+  game.endSpeech(speaks(sent)[0].id);
+
+  game.ingest({ type: 'gift', user: { uniqueId: 'giver', nickname: 'Giver' }, giftName: 'Rose', count: 1, coins: 5 });
+  await wait(400);
   const said = speaks(sent);
-  assert.ok(said.length >= 1, 'expected idle chatter');
-  assert.equal(said[0].viewer, null);
-  assert.equal(said[0].kind, 'idle');
-  assert.ok(said[0].text.length > 15);
+  assert.ok(said.length >= 2, `a gift gets a thank you, spoke: ${JSON.stringify(said.map((s) => s.text))}`);
+  assert.ok(said.some((line) => /Rose/.test(line.text)), 'the thank you names the gift');
+  game.stop();
+});
+
+test('a comment with nothing to answer does not wake Santa up', async () => {
+  const { game, sent } = makeGame();
+  const user = { uniqueId: 'mute', nickname: 'Mute' };
+  for (const text of ['ok', 'lol', 'first', 'nice', '❤️']) {
+    game.ingest({ type: 'chat', user, text });
+  }
+  await wait(300);
+  assert.equal(speaks(sent).length, 0);
+  assert.equal(game.state().stats.comments, 5, 'the comments are still counted');
   game.stop();
 });

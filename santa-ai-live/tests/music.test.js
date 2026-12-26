@@ -2,6 +2,7 @@
 // sandbox can prove the generated melody does not drift, repeat wrongly or
 // schedule notes out of order - the actual sound needs a real browser.
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   bellHz, BPM, BEAT_SECONDS, BAR_SECONDS, JINGLE_BELLS, SFX,
@@ -97,4 +98,11 @@ test('event cues are silent until the audio context exists', () => {
   const music = new WorkshopMusic();
   assert.equal(music.sfx('gift'), false);
   assert.equal(music.sfx('nonsense'), false);
+});
+
+test('the ambience contains no noise generator (no fire hiss, no static)', () => {
+  const src = readFileSync(new URL('../src/music.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /createBuffer|getChannelData|crackle|BufferSource/i, 'the fireplace hiss must not come back');
+  assert.doesNotMatch(src, /Math\.random\(\) < /, 'no random noise samples');
+  assert.match(src, /JINGLE_BELLS/);
 });
