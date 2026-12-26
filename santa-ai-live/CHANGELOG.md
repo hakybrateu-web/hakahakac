@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.3 — the phone reconnects too
+
+The server keeps no disk across a redeploy on the hosting this show runs on, so
+the server-side resume from 1.2.2 cannot always survive one. The **phone** can:
+when the operator connects (from the stage or the panel), the username is stored
+in the device's `localStorage`, and the stage silently retries it whenever it
+sees the server offline. An explicit **Disconnect** cancels that for the session.
+Together: a deploy now ends with the show reconnecting itself, and the footer
+says so while it happens.
+
+**Tests:** 103 automated.
+
 ## 1.2.2 — the show survives a restart
 
 **Fixed — a deploy silently ended the chat.** Restarting the server (every

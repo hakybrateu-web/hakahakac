@@ -254,6 +254,12 @@ $('connectBtn').addEventListener('click', async () => {
     return;
   }
   $('connectBtn').disabled = true;
+  // The stage reconnects by itself after a server restart; it reads this key.
+  try {
+    localStorage.setItem('santa.tiktokUser', username.replace(/^@+/, ''));
+  } catch {
+    /* private mode */
+  }
   await act('/api/admin/connect', { username }, `Connecting to @${username}…`);
   $('connectBtn').disabled = false;
 });

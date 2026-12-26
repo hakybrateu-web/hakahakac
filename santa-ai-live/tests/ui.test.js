@@ -103,3 +103,12 @@ test('a stage with no TikTok connection says so instead of looking broken', () =
   assert.match(ui, /TikTok is not connected/, 'the footer must explain why no comments arrive');
   assert.match(ui, /tap TikTok so Santa can read the comments/);
 });
+
+test('the phone remembers the LIVE and reconnects after a server restart', () => {
+  const main = read('src/main.js');
+  assert.match(main, /santa\.tiktokUser/, 'the connected username must be remembered on the device');
+  assert.match(main, /localStorage\.setItem\(TIKTOK_USER_KEY/, 'the stage must write the remembered username');
+  assert.match(main, /maybeReconnectTiktok/, 'the stage must retry the known LIVE when the server is offline');
+  assert.match(main, /manualDisconnect/, 'an explicit Disconnect must not be undone by the auto reconnect');
+  assert.match(read('src/admin.js'), /localStorage\.setItem\('santa\.tiktokUser'/, 'connecting from the panel must also be remembered');
+});

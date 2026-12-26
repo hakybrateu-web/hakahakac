@@ -56,8 +56,15 @@ const ui = createUi({
     music.setMuted(muted);
     if (!muted) music.chime();
   },
-  onTiktokConnect: (username) => socket.send({ t: 'connect', username }),
-  onTiktokDisconnect: () => socket.send({ t: 'disconnect' }),
+  onTiktokConnect: (username) => {
+    manualDisconnect = false;
+    rememberTiktokUser(username);
+    socket.send({ t: 'connect', username });
+  },
+  onTiktokDisconnect: () => {
+    manualDisconnect = true;
+    socket.send({ t: 'disconnect' });
+  },
   onJoin: () => music.sfx('join'),
   onGift: () => music.sfx('gift'),
   onLike: () => {
@@ -189,6 +196,32 @@ const voice = new VoicePlayer({
 
 voice.enableNeural().catch(() => {}); // warm the 1 MB model while the splash is up
 
+// The operator connects from this phone, so the phone remembers which LIVE it
+// was. If the server restarts (deploy, crash) its connection is gone; this makes
+// the stage reconnect by itself instead of leaving chat silent until someone
+// notices. It is only ever a retry of a username the operator already typed.
+const TIKTOK_USER_KEY = 'santa.tiktokUser';
+let manualDisconnect = false;
+let autoConnectTried = false;
+
+function rememberTiktokUser(username) {
+  const name = String(username || '').trim().replace(/^@+/, '');
+  if (!/^[A-Za-z0-9._]{1,40}$/.test(name)) return;
+  try {
+    localStorage.setItem(TIKTOK_USER_KEY, name);
+  } catch {
+    /* private mode: no memory, no problem */
+  }
+}
+
+function savedTiktokUser() {
+  try {
+    return localStorage.getItem(TIKTOK_USER_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 // ---------------------------------------------------------------- socket
 const socket = createSocket({
   onOpen: () => {
@@ -247,11 +280,26 @@ function handleMessage(msg) {
   }
 }
 
+function maybeReconnectTiktok(state) {
+  if (autoConnectTried || manualDisconnect) return;
+  const connector = state?.status?.connector;
+  if (connector !== 'offline') {
+    if (connector === 'connected') autoConnectTried = true;
+    return;
+  }
+  const user = savedTiktokUser();
+  if (!user) return;
+  autoConnectTried = true;
+  socket.send({ t: 'connect', username: user });
+  ui.setTicker(`Reconnecting to @${user}…`);
+}
+
 function applyState(state) {
   if (!state) return;
   server.state = state;
   ui.applyState(state);
   if (state.settings) applySettings(state.settings);
+  maybeReconnectTiktok(state);
 }
 
 function applySettings(next) {

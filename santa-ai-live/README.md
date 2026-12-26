@@ -198,7 +198,7 @@ santa-ai-live/
 │   ├── net.js         WebSocket + REST client
 │   └── admin.js       operator panel
 ├── SECURITY.md        access model, what the server exposes publicly
-├── CHANGELOG.md       1.2.2 changes
+├── CHANGELOG.md       1.2.3 changes
 ├── public/assets/     viseme model + license
 ├── scripts/           dev runner, CPU preview renderer
 ├── tests/             node:test suites (87 tests)
