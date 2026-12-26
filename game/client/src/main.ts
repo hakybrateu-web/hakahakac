@@ -15,6 +15,7 @@ const tokenInput=byId<HTMLInputElement>('token-input');
 const localBrowser=location.hostname==='localhost'||location.hostname==='127.0.0.1';
 let usernameOnly=localBrowser;
 let shownAccessNotice=false;
+let lastConnection:PublicStatus['connection']='idle';
 byId('operator-key-field').classList.toggle('hidden',usernameOnly);
 const message=byId('settings-message');
 if(localBrowser)message.textContent='Checking local control access…';
@@ -83,6 +84,7 @@ function settingsMessage(text:string,error=false) {
   message.classList.toggle('error',error);
 }
 function renderStatus(data:PublicStatus) {
+  lastConnection=data.connection;
   usernameOnly=data.remoteControlOpen||(!data.operatorRequired&&localBrowser);
   byId('operator-key-field').classList.toggle('hidden',usernameOnly);
   if(!shownAccessNotice) {
@@ -93,7 +95,8 @@ function renderStatus(data:PublicStatus) {
     else settingsMessage('Remote controls are locked. Open localhost or explicitly enable a short-lived username-only preview.');
   }
   const live=data.connection==='connected';
-  const label=live?`LIVE · @${data.creator||''}`:
+  const networkIssue=data.connection==='reconnecting'&&data.detail.startsWith('This server cannot reach TikTok');
+  const label=live?`LIVE · @${data.creator||''}`:networkIssue?'NETWORK ERROR':
     data.connection==='reconnecting'?'RECONNECTING':data.connection==='connecting'?'CONNECTING':
     data.connection==='offline'?'CREATOR OFFLINE':'AWAITING LIVE';
   badge.textContent='';const light=document.createElement('i');badge.append(light,document.createTextNode(` ${label}`));
@@ -105,8 +108,14 @@ function renderStatus(data:PublicStatus) {
   const combatState=document.querySelector('.auto-label b');
   if(combatState)combatState.textContent=live?'ACTIVE':'STANDBY';
   settingsStatus.textContent=live?`LIVE CONNECTED · @${data.creator}`:
-    `LIVE INPUT · ${data.connection.toUpperCase()}`;
+    networkIssue?'SERVER CANNOT REACH TIKTOK · RETRYING':`LIVE INPUT · ${data.connection.toUpperCase()}`;
   settingsStatus.classList.toggle('live',live);
+  settingsStatus.classList.toggle('error',networkIssue);
+  // The modal covers the narrow status strip: show the real failure here too.
+  if(networkIssue||data.connection==='reconnecting'||data.connection==='offline'||data.connection==='error')
+    settingsMessage(data.detail,true);
+  else if(live)settingsMessage(`Connected to @${data.creator}. Waiting for real audience events.`);
+  else if(data.connection==='disconnected')settingsMessage('Disconnected from creator.');
   disconnectButton.disabled=data.connection==='idle'||data.connection==='disconnected';
   if(data.creator && creator.value!==data.creator && document.activeElement!==creator)creator.value=data.creator;
 }
@@ -244,8 +253,12 @@ form.addEventListener('submit',event=>{
   connectButton.disabled=true;
   settingsMessage('Connecting… the creator must be broadcasting.');
   void api('/api/connect',{username:creator.value}).then(()=>{
-    settingsMessage('Connection request accepted. Waiting for the LIVE server…');
-    showToast('Connecting to LIVE creator…');
+    // A fast connector failure may arrive over WebSocket before HTTP 202.
+    // Never overwrite that failure with a misleading success message.
+    if(lastConnection==='connecting') {
+      settingsMessage('Connection request accepted. Waiting for the LIVE server…');
+      showToast('Connecting to LIVE creator…');
+    }
   }).catch(error=>settingsMessage((error as Error).message,true)).finally(()=>{connectButton.disabled=false;});
 });
 disconnectButton.addEventListener('click',()=>{
