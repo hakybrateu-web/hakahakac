@@ -10,7 +10,9 @@ sees the server offline. An explicit **Disconnect** cancels that for the session
 Together: a deploy now ends with the show reconnecting itself, and the footer
 says so while it happens.
 
-**Tests:** 103 automated.
+**Tests:** 104 automated. A new end-to-end test pushes a decoded
+`{ content: … }` chat payload through the connector into the game and asserts it
+lands in the feed, so this class of bug cannot come back silently.
 
 ## 1.2.2 — the show survives a restart
 
