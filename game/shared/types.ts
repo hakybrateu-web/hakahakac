@@ -66,6 +66,9 @@ export interface PublicStatus {
   connection: ConnectionState; creator: string | null;
   roomId: string | null; detail: string; bossLevel: number;
   players: number; viewers: number | null; uptimeSeconds: number;
+  /** Explicit opt-in: any remote viewer can switch creators without a key. */
+  remoteControlOpen: boolean;
+  /** A configured key is mandatory for all controls, even from localhost. */
   operatorRequired: boolean;
 }
 export interface GameSnapshot {

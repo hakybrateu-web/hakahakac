@@ -44,8 +44,8 @@ for(const url of [...css.matchAll(/url\(['"]?(\/[^)'"#]+)['"]?\)/g)].map(match=>
   catch {console.error(`MISSING CSS reference ${url}`);failures++;}
 }
 const browserCode=await readFile(resolve(root,'client/src/main.ts'),'utf8');
-if(/(?:https?:\/\/)?(?:localhost|127\.0\.0\.1)/i.test(browserCode)){
-  console.error('Browser networking must use relative URLs, not localhost');failures++;
+if(/\b(?:https?|wss?):\/\/(?:localhost|127\.0\.0\.1)\b/i.test(browserCode)){
+  console.error('Browser networking must use relative URLs, not absolute loopback URLs');failures++;
 }
 const ignored=new Set(['node_modules','dist','data','releases','.git']);
 let files=0,bytes=0,assets=0,assetBytes=0;

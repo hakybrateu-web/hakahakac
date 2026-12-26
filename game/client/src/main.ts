@@ -12,7 +12,12 @@ const settings=byId('settings');
 const form=byId<HTMLFormElement>('connect-form');
 const creator=byId<HTMLInputElement>('creator-input');
 const tokenInput=byId<HTMLInputElement>('token-input');
+const localBrowser=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+let usernameOnly=localBrowser;
+let shownAccessNotice=false;
+byId('operator-key-field').classList.toggle('hidden',usernameOnly);
 const message=byId('settings-message');
+if(localBrowser)message.textContent='Checking local control access…';
 const toast=byId('toast');
 const soundButton=byId<HTMLButtonElement>('sound-toggle');
 const connectButton=byId<HTMLButtonElement>('connect-button');
@@ -78,6 +83,15 @@ function settingsMessage(text:string,error=false) {
   message.classList.toggle('error',error);
 }
 function renderStatus(data:PublicStatus) {
+  usernameOnly=data.remoteControlOpen||(!data.operatorRequired&&localBrowser);
+  byId('operator-key-field').classList.toggle('hidden',usernameOnly);
+  if(!shownAccessNotice) {
+    shownAccessNotice=true;
+    if(data.remoteControlOpen)settingsMessage('Preview controls are open: anyone with this URL can switch creators. Do not share this link.');
+    else if(data.operatorRequired)settingsMessage('This server requires its operator key for LIVE controls, including on localhost.');
+    else if(localBrowser)settingsMessage('Enter only the LIVE creator username. No operator key is needed on this device.');
+    else settingsMessage('Remote controls are locked. Open localhost or explicitly enable a short-lived username-only preview.');
+  }
   const live=data.connection==='connected';
   const label=live?`LIVE · @${data.creator||''}`:
     data.connection==='reconnecting'?'RECONNECTING':data.connection==='connecting'?'CONNECTING':
@@ -215,7 +229,7 @@ settings.addEventListener('click',(event)=>{if(event.target===settings)settings.
 document.addEventListener('keydown',(event)=>{if(event.key==='Escape')settings.classList.add('hidden');});
 try {tokenInput.value=sessionStorage.getItem('arena-operator-token')??'';}catch { /* private browsing */ }
 async function api(path:string,body:Record<string,unknown>={}) {
-  const token=tokenInput.value.trim();
+  const token=usernameOnly?'':tokenInput.value.trim();
   if(token)try {sessionStorage.setItem('arena-operator-token',token);}catch { /* private browsing */ }
   const response=await fetch(path,{
     method:'POST',headers:{'Content-Type':'application/json',...(token?{'X-Admin-Token':token}:{})},

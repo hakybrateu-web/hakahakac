@@ -20,7 +20,7 @@ const user={id:'987654321987654321',displayId:'same_viewer',nickname:'Viewer',av
 test('different creators have isolated checkpoints and stale connector messages cannot cross rooms',async()=>{
   const dataDir=join(tmpdir(),`arena-creators-${randomUUID()}`);
   const instances:Fake[]=[];
-  const options={port:0,useVite:false,adminToken:'long-test-operator-secret',dataDir,
+  const options={port:0,useVite:false,adminToken:'long-test-operator-secret',allowRemoteUsernameOnly:false,dataDir,
     connectorFactory:(handle:string)=>{const fake=new Fake(handle);instances.push(fake);return fake;}};
   const app=await startApp(options);
   const base=`http://127.0.0.1:${app.port}`;

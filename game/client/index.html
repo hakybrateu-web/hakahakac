@@ -56,8 +56,8 @@
         <form id="connect-form" autocomplete="off">
           <label class="field-label" for="creator-input">CREATOR USERNAME</label>
           <div class="field-wrap"><span>@</span><input id="creator-input" name="creator" type="text" inputmode="text" spellcheck="false" maxlength="24" placeholder="your_tiktok_username" /></div>
-          <label class="field-label" for="token-input">OPERATOR KEY <span>SERVER ADMIN_TOKEN</span></label>
-          <div class="field-wrap"><span class="key-icon">⌁</span><input id="token-input" name="token" type="password" autocomplete="off" placeholder="Set in the backend environment" /></div>
+          <div id="operator-key-field"><label class="field-label" for="token-input">OPERATOR KEY <span>SERVER ADMIN_TOKEN</span></label>
+          <div class="field-wrap"><span class="key-icon">⌁</span><input id="token-input" name="token" type="password" autocomplete="off" placeholder="Required on protected servers" /></div></div>
           <button type="submit" id="connect-button" class="primary-button"><span>CONNECT TO LIVE</span><span aria-hidden="true">↗</span></button>
         </form>
         <button type="button" id="disconnect-button" class="secondary-button">DISCONNECT CURRENT CREATOR</button>

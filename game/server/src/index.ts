@@ -63,6 +63,27 @@ function authorized(req:IncomingMessage,token:string|null) {
   const a=Buffer.from(token),b=Buffer.from(candidate);
   return a.length===b.length && timingSafeEqual(a,b);
 }
+/** Local browser exemption; remote access has a separate explicit policy below. */
+function localOperator(req:IncomingMessage) {
+  if(!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??''))return false;
+  const host=req.headers.host?.toLowerCase();
+  if(!host||!/^(?:localhost|127\.0\.0\.1)(?::\d{1,5})?$/.test(host))return false;
+  // A proxy may connect over loopback. Forwarding headers disqualify the local
+  // exemption; they never grant it. A proxy that also rewrites Host to localhost
+  // and strips all forwarding metadata is indistinguishable from a local peer:
+  // such a proxy must not be used for protected deployments (see README).
+  for(const header of ['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto',
+    'x-real-ip','x-client-ip','true-client-ip','cf-connecting-ip'])if(req.headers[header])return false;
+  // Chromium omits Origin on a same-origin JSON fetch. Fetch Metadata gives
+  // that browser path a CSRF check; without either, require the operator key.
+  // Fetch Metadata alone does not establish locality and can be forged by a CLI.
+  if(!req.headers.origin)return req.headers['sec-fetch-site']==='same-origin'
+    &&req.headers['sec-fetch-mode']==='cors'&&req.headers['sec-fetch-dest']==='empty';
+  try {
+    const origin=new URL(req.headers.origin);
+    return (origin.protocol==='http:'||origin.protocol==='https:')&&origin.host===host;
+  } catch {return false;}
+}
 async function serveFile(req:IncomingMessage,res:ServerResponse,pathname:string) {
   let filepath:string;
   try { filepath=resolve(buildDir,`.`+decodeURIComponent(pathname)); }
@@ -93,13 +114,18 @@ async function serveFile(req:IncomingMessage,res:ServerResponse,pathname:string)
 
 export interface AppOptions {
   port?:number; useVite?:boolean; adminToken?:string|null;
+  /** Explicitly opt in for a short-lived, untrusted preview; never use for a public broadcast. */
+  allowRemoteUsernameOnly?:boolean;
   dataDir?:string; connectorFactory?:(creator:string)=>ConnectorLike;
 }
 /** Injectable connector and storage location allow offline HTTP/WS tests without a real LIVE room. */
 export async function startApp(options:AppOptions={}) {
   const useVite=options.useVite??process.env.NODE_ENV==='development';
   const port=options.port??Number(process.env.PORT||3000);
-  const adminToken=options.adminToken??process.env.ADMIN_TOKEN??null;
+  const adminToken=options.adminToken===undefined?process.env.ADMIN_TOKEN??null:options.adminToken;
+  const remoteControlOpen=options.allowRemoteUsernameOnly??process.env.ALLOW_REMOTE_USERNAME_ONLY==='1';
+  if(remoteControlOpen&&adminToken)throw new Error('Choose either ADMIN_TOKEN or ALLOW_REMOTE_USERNAME_ONLY=1, not both');
+  if(adminToken&&adminToken.length<12)throw new Error('ADMIN_TOKEN must be at least 12 characters');
   const dataDir=options.dataDir??resolve(projectRoot,'data');
   // A LIVE creator gets a separate checkpoint. No audience data is loaded
   // before an authorized creator is selected, even if old files exist.
@@ -138,7 +164,8 @@ export async function startApp(options:AppOptions={}) {
       roomId:bridge.state.roomId,detail:bridge.state.detail,
       bossLevel:game.boss.level,players:game.spawnedPlayers().length,
       viewers:bridge.state.viewers,
-      uptimeSeconds:Math.round((Date.now()-started)/1000),operatorRequired:true,
+      uptimeSeconds:Math.round((Date.now()-started)/1000),remoteControlOpen,
+      operatorRequired:Boolean(adminToken),
     };
   }
   async function handleApi(req:IncomingMessage,res:ServerResponse,pathname:string) {
@@ -157,7 +184,12 @@ export async function startApp(options:AppOptions={}) {
     if(req.method!=='POST'||(pathname!=='/api/connect'&&pathname!=='/api/disconnect'))
       return respond(res,404,{error:'Unknown API endpoint'});
     if(!originMatches(req))return respond(res,403,{error:'Wrong origin'});
-    if(!authorized(req,adminToken))return respond(res,403,{error:adminToken?'Invalid operator key':'Set ADMIN_TOKEN (at least 12 characters) on the server to enable LIVE controls'});
+    // A configured operator key takes precedence even if a reverse proxy
+    // disguises its remote visitor as a loopback client.
+    const permitted=remoteControlOpen||(adminToken?authorized(req,adminToken):localOperator(req));
+    if(!permitted)return respond(res,403,{error:adminToken
+      ?'This server requires the correct operator key for LIVE controls'
+      :'Only a direct localhost browser can connect by username alone. For remote control, set ADMIN_TOKEN (12+ characters) on the server or explicitly opt in to a short-lived open preview.'});
     let body:Record<string,unknown>;
     try {body=await readBody(req);}catch(error){return respond(res,400,{error:(error as Error).message});}
     if(pathname==='/api/connect') {
@@ -261,7 +293,8 @@ export async function startApp(options:AppOptions={}) {
   const address=server.address();
   const actualPort=typeof address==='object'&&address?address.port:port;
   console.info(`Boss Arena LIVE listening on 0.0.0.0:${actualPort}${useVite?' (Vite middleware)':''}`);
-  if(!adminToken)console.info('LIVE control locked. Set ADMIN_TOKEN (12+ chars) to connect a real creator.');
+  if(remoteControlOpen)console.warn('WARNING: Remote username-only controls are OPEN. Anyone with the preview URL can switch creators. Do not share this URL or use this setting for a public broadcast.');
+  else if(!adminToken)console.info('Local browser: connect by username only. Remote controls require ADMIN_TOKEN (12+ chars).');
   async function close() {
     clearInterval(tickTimer);clearInterval(snapshotTimer);clearInterval(saveTimer);clearInterval(heartbeat);
     await controls;

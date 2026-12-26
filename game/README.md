@@ -9,7 +9,7 @@ A portrait sci-fi boss arena driven by **real LIVE audience events**. Phaser 3 r
 ```sh
 cd game                    # from the repository root
 npm ci                     # Node 22+; lockfile is included
-npm run verify             # types, 28 automated tests, production build, asset audit
+npm run verify             # types, 29 automated tests, production build, asset audit
 npm run dev                # LIVE-only development server; begins idle
 ```
 
@@ -17,20 +17,25 @@ Open `http://localhost:3000` on the same device. `PORT=...` changes the port; th
 
 ### Live connection
 
-1. Run the Node server with an **operator key** of at least 12 characters:
+1. Start the server with `npm run dev`, or run `npm run build && npm start` for a production build. On the **same device**, open `http://localhost:3000` (or `http://127.0.0.1:3000`), tap the gear, enter the creator's **TikTok username** (with or without `@`), and tap **CONNECT TO LIVE**. No operator key or TikTok password is needed for a direct localhost browser **when the server has no `ADMIN_TOKEN` configured**; the creator must actually be broadcasting.
+2. **For a temporary hosted preview only**, if you want to control it through its remote preview URL using **just a username**, explicitly enable open controls when starting that preview:
+   ```sh
+   ALLOW_REMOTE_USERNAME_ONLY=1 npm start
+   ```
+   The remote settings screen hides the operator key and warns that **anyone who can open the preview URL can switch or disconnect the LIVE creator**. Do not share the URL or use this mode for a public broadcast. Unset the flag when the preview ends. This controls the game's API access, not TikTok network availability: the server still needs to reach TikTok/signing services to receive genuine events.
+3. For a **publicly reachable deployment** with protected remote controls, instead set a private operator key of at least 12 characters:
    ```sh
    ADMIN_TOKEN='set-your-own-long-random-operator-key' npm start
    ```
-   First run `npm run build` if you have not built the client. The operator key is local application access control, **not** a TikTok password, token, cookie or paid API key. Do not expose or commit it.
-2. Open the game, tap the gear, enter the creator's **TikTok username** (without `@` is fine) and that operator key, then tap **CONNECT TO LIVE**. A creator must actually be broadcasting.
-3. Watch the status: **CONNECTING**, **LIVE**, **RECONNECTING** or **CREATOR OFFLINE**. The backend subscribes to LIKE, FOLLOW, GIFT, MEMBER and CHAT before connecting. It reconnects with bounded backoff. Switching creators checkpoints each audience separately under `game/data/creators/`.
-4. Screen-share the browser/arena into the creator's TikTok LIVE if desired. This application does **not** create or broadcast a TikTok video stream itself.
+   Enter that same key in the browser's operator field: when `ADMIN_TOKEN` is configured, **all** LIVE controls require it, including localhost. The key is **game access control**, not a TikTok credential. Never share or commit it. Do not combine `ADMIN_TOKEN` with `ALLOW_REMOTE_USERNAME_ONLY=1`. A reverse proxy should preserve the external Host/forwarding headers for same-origin checks. Even if it disguises a visitor as localhost, it cannot bypass a configured key; **without** a key, do not proxy the server to outsiders unless you explicitly intend open preview controls.
+4. Watch the status: **CONNECTING**, **LIVE**, **RECONNECTING** or **CREATOR OFFLINE**. The backend subscribes to LIKE, FOLLOW, GIFT, MEMBER and CHAT before connecting. It reconnects with bounded backoff. Switching creators checkpoints each audience separately under `game/data/creators/`.
+5. Screen-share the browser/arena into the creator's TikTok LIVE if desired. This application does **not** create or broadcast a TikTok video stream itself.
 
-`npm start` serves the built Vite client and the API on one port. `ws(s)://<same-host>/ws` is used automatically. A static web host alone cannot run the Node connector or gameplay server. For Internet viewers, put this Node server behind an HTTPS reverse proxy supporting WebSocket upgrades and persistent storage; do not run the operator controls without `ADMIN_TOKEN`.
+`npm start` serves the built Vite client and the API on one port. `ws(s)://<same-host>/ws` is used automatically. A static web host alone cannot run the Node connector or gameplay server. For Internet viewers, put this Node server behind an HTTPS reverse proxy supporting WebSocket upgrades and persistent storage; outside a short-lived preview, protect remote operator controls with `ADMIN_TOKEN`.
 
 ### Android-only workflow
 
-In Termux on Android: install Node.js and Git using Termux's package manager, clone the repository, `cd hakahakac/game`, run `npm ci && npm run build`, then start the server with your chosen `ADMIN_TOKEN`. Open `http://localhost:3000` in Android Chrome on the same device. No desktop authoring program is needed; all generated PNGs are already included. `@resvg/resvg-js` and esbuild publish Android ARM binaries for optional rebuilding. Termux and the browser must remain running, and device power management can suspend background servers; a reliable external **Node host** is recommended for long broadcasts. This workflow was not physically tested on the Honor 8X.
+In Termux on Android: install Node.js and Git using Termux's package manager, clone the repository, `cd hakahakac/game`, run `npm ci && npm run build`, then run `npm start`. Open `http://localhost:3000` in Android Chrome on the same device and enter only the LIVE creator username. No desktop authoring program is needed; all generated PNGs are already included. `@resvg/resvg-js` and esbuild publish Android ARM binaries for optional rebuilding. Termux and the browser must remain running, and device power management can suspend background servers; a reliable external **Node host** is recommended for long broadcasts. This workflow was not physically tested on the Honor 8X.
 
 To force Canvas rendering on an unstable WebGL browser, append `?renderer=canvas`. Phaser AUTO chooses Canvas when WebGL is unavailable. Tap the speaker to unlock sound (mobile autoplay rules); music and effects sliders are independent.
 
@@ -81,7 +86,7 @@ Extract the ZIP and run `cd hakahakac/game && npm ci && npm run verify` before l
 
 ## Verification and privacy
 
-`npm run verify` runs typechecking, automated tests, production build and an asset-path/magic-byte audit. Tests use **synthetic v2.6-shaped fixtures and an injected mock connector**; the connector itself is instantiated without a network request. A local Chromium mobile-viewport smoke run verified initial render, rankings, controls and forced Canvas fallback. Neither test is evidence of a real TikTok room or Honor 8X hardware performance. See `docs/QA.md` for exact test scope.
+`npm run verify` runs typechecking, automated tests, production build and an asset-path/magic-byte audit. Tests use **synthetic v2.6-shaped fixtures and an injected mock connector**; the connector itself is instantiated without a network request. Headless Chromium mobile-viewport runs verified idle render, rankings, controls, Canvas fallback and username-only browser/API wiring on localhost and an opt-in remote-host simulation. None of these checks is evidence of a real TikTok room, the hosted Arena reverse proxy or physical Honor 8X performance. See `docs/QA.md` for exact test scope.
 
 Saved creator files contain TikTok IDs, usernames, progression and the last received avatar URL. Protect `data/`, do not commit it, and delete a creator's file when retention is no longer appropriate. Avatar responses are fetched only from an allowlist of TikTok-related HTTPS CDN hosts with a 256 kB size cap and 30-minute bounded cache; failed/expired avatars show a local helmet silhouette. If TikTok uses an unrecognized CDN, update the allowlist after verification rather than enabling an open URL proxy.
 

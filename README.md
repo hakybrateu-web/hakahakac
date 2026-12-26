@@ -6,7 +6,7 @@ This repository contains only the game project in **[`game/`](game/)**. See its 
 cd game
 npm ci
 npm run verify
-npm run dev                  # LIVE-only; waits for an authorized creator connection
+npm run dev                  # LIVE-only; on localhost enter the creator username
 ```
 
 To run a built game instead, use `npm run build && npm start` inside `game/`. The game-only source ZIP is supplied separately as an Arena download; it is intentionally not committed to Git. You can regenerate it using the [packaging instructions](game/README.md#downloadable-repository-zip). Assets and licences are documented in [`game/ASSET_CREDITS.md`](game/ASSET_CREDITS.md).

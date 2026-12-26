@@ -29,7 +29,7 @@ Connector v2.6 documentation consulted from its repository: `like.count` is a ba
 
 ## Safety/operational limits
 
-- The LIVE runtime starts empty and only the connector may forward audience events to combat. Offline test fixtures never enter the deployed server. Creator controls require a configured admin token; public viewers cannot control the LIVE connection or combat.
+- The LIVE runtime starts empty and only the connector may forward audience events to combat. Offline test fixtures never enter the deployed server. Without an admin token, a direct localhost browser can select a creator by username. A configured token protects every control request, even from localhost; remote/public username-only control is an explicit short-lived open-preview mode (where anyone with the URL may switch creators). Public viewers cannot submit combat events.
 - Check and bound incoming event fields, avatar URLs, WebSocket clients, concurrent projectiles, effect count, snapshot frequency, and player rendering. Maintain one record per stable TikTok user ID.
 - No TikTok authentication secrets in browser. A username-only connection may fail due to upstream changes/signing/region/rate limits; handle this without switching to paid services.
 - No actual LIVE room, Android Honor 8X, or CDN avatar fetch is available in the sandbox. Automated local connector-payload tests will be reported separately from genuine network integration/hardware testing.
