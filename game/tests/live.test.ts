@@ -69,3 +69,24 @@ test('offline creator becomes offline/retrying instead of masquerading as LIVE',
   assert.equal(bridge.state.connection,'offline');assert.match(bridge.state.detail,/not live/i);
   await bridge.disconnect();
 });
+
+test('room lookup TLS failures report server reachability without claiming the creator is offline',async()=>{
+  class Blocked extends FakeConnector {
+    override async connect():Promise<{roomId:string}> {
+      throw Object.assign(new Error('[fetchRoomIdRoute] Failed to retrieve Room ID from all sources.'),{
+        config:{routeId:'fetchRoomIdRoute',requestErrs:[
+          new Error('Client network socket disconnected before secure TLS connection was established'),
+          new Error('Client network socket disconnected before secure TLS connection was established'),
+          new Error('Euler Stream: business account required'),
+        ]},
+      });
+    }
+  }
+  const bridge=new LiveBridge(()=>{},()=>{},()=>new Blocked(),()=>1000);
+  await bridge.connect('creator');await wait();
+  assert.equal(bridge.state.connection,'reconnecting');
+  assert.match(bridge.state.detail,/server cannot reach TikTok/i);
+  assert.match(bridge.state.detail,/broadcast may still be live/i);
+  assert.doesNotMatch(bridge.state.detail,/business account|offline/i);
+  await bridge.disconnect();
+});

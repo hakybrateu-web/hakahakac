@@ -15,6 +15,20 @@ const errorText = (error:unknown) => {
   const text=error instanceof Error?error.message:String(error);
   return text.replace(/[\r\n<>]/g,' ').slice(0,165);
 };
+/** Do not mistake a failed room lookup for an offline creator. The connector
+ * tries TikTok HTML and API lookups before its optional signing-service fallback.
+ * Only classify network failure when BOTH TikTok routes failed at transport level. */
+function connectionFailure(error:unknown) {
+  const config=error && typeof error==='object' && 'config' in error
+    ? (error as {config?:{routeId?:unknown;requestErrs?:unknown}}).config : undefined;
+  const causes=config?.requestErrs;
+  const networkFailure=/client network socket disconnected before secure TLS connection|\b(?:ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|UND_ERR_CONNECT_TIMEOUT|SSL_ERROR_SYSCALL)\b/i;
+  if(config?.routeId==='fetchRoomIdRoute' && Array.isArray(causes) && causes.length>=2 &&
+    causes.slice(0,2).every(cause=>networkFailure.test(cause instanceof Error?cause.message:String(cause)))) {
+    return 'This server cannot reach TikTok to find the LIVE room (network/TLS). Your broadcast may still be live';
+  }
+  return errorText(error);
+}
 const makeConnector = (creator:string):ConnectorLike => new TikTokLiveConnection(creator,{
   processInitialData:false, // do not replay old chat/gifts on a new game connection
   enableExtendedGiftInfo:true,
@@ -116,7 +130,8 @@ export class LiveBridge {
       if(!current())return;
       this.connector=null;
       void connection.disconnect().catch(()=>{});
-      this.schedule(generation,errorText(error),/offline|not live|ended/i.test(errorText(error)));
+      const reason=connectionFailure(error);
+      this.schedule(generation,reason,/offline|not live|ended/i.test(reason));
     } finally {
       if(timeout)clearTimeout(timeout);
       if(this.cancelAttempt===cancel)this.cancelAttempt=null;

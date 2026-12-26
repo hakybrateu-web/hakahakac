@@ -9,7 +9,7 @@ A portrait sci-fi boss arena driven by **real LIVE audience events**. Phaser 3 r
 ```sh
 cd game                    # from the repository root
 npm ci                     # Node 22+; lockfile is included
-npm run verify             # types, 29 automated tests, production build, asset audit
+npm run verify             # types, 30 automated tests, production build, asset audit
 npm run dev                # LIVE-only development server; begins idle
 ```
 
@@ -32,6 +32,10 @@ Open `http://localhost:3000` on the same device. `PORT=...` changes the port; th
 5. Screen-share the browser/arena into the creator's TikTok LIVE if desired. This application does **not** create or broadcast a TikTok video stream itself.
 
 `npm start` serves the built Vite client and the API on one port. `ws(s)://<same-host>/ws` is used automatically. A static web host alone cannot run the Node connector or gameplay server. For Internet viewers, put this Node server behind an HTTPS reverse proxy supporting WebSocket upgrades and persistent storage; outside a short-lived preview, protect remote operator controls with `ADMIN_TOKEN`.
+
+### If a broadcasting creator does not connect
+
+A `CONNECT TO LIVE` request only starts the server-side connection attempt; it is **not** proof the TikTok stream was reached. Check the connection strip or `/api/status`. If it says **the server cannot reach TikTok (network/TLS)**, the room-ID lookup failed before the connector could tell whether the creator is LIVE. Do not interpret that as an offline creator, and do not buy a signing key to fix a blocked network. The hosted Arena preview encountered this TLS failure on 2026-12-26 even while a creator reported being LIVE; running the Node game on your own device or a host that can actually reach TikTok has a different network path. If it still fails on your local server, capture the exact status detail and server error to diagnose that environment separately. This application does not require a TikTok password or a paid API.
 
 ### Android-only workflow
 
