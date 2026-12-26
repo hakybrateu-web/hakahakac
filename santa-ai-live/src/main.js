@@ -9,6 +9,7 @@ import { createStage } from './scene.js';
 import { createUi } from './ui.js';
 import { createSocket } from './net.js';
 import { VoicePlayer } from './voice.js';
+import { WorkshopMusic } from './music.js';
 
 const STORAGE = 'santa-ai-live:settings:v1';
 
@@ -39,9 +40,26 @@ const settings = {
   voiceName: local.voiceName || '',
 };
 const server = { state: null, settings: null };
+const music = new WorkshopMusic();
 const ui = createUi({
   onMute: (muted) => {
     settings.volume = muted ? 0 : local.volume ?? 0.9;
+    music.setMuted(muted);
+    if (!muted) music.chime();
+  },
+  // The operator (or a viewer who cannot hear anything) gets an immediate,
+  // guaranteed-noise check: a bell chime plus one spoken line.
+  onSoundTest: () => {
+    voice.unlock().catch(() => {});
+    music
+      .start()
+      .then(() => {
+        music.setVolume(settings.volume * 0.6);
+        music.chime();
+      })
+      .catch(() => {});
+    voice.speak({ id: -1, text: 'Ho ho ho! If you can hear this, the sound is working.', audioUrl: null, estimatedMs: 2800 });
+    ui.toast('Testing sound: chime + one spoken line.', 2600);
   },
 });
 
@@ -99,6 +117,12 @@ try {
 }
 
 document.getElementById('fatalRetry')?.addEventListener('click', () => window.location.reload());
+
+// Mute the ambience while the tab is in the background: phones throttle anyway,
+// and a silent tab should not keep the audio session open.
+document.addEventListener('visibilitychange', () => {
+  music.setMuted(document.hidden ? true : ui.muted);
+});
 
 document.getElementById('stage')?.addEventListener('webglcontextlost', (e) => {
   e.preventDefault();
@@ -206,6 +230,7 @@ function applySettings(next) {
     settings.voiceName = next.voiceName;
     voice.setVoice(settings.voiceName);
   }
+  music.setVolume((next.volume ?? settings.volume) * 0.6);
   if (!settings.subtitles) ui.hideCaption();
   saveLocal({ volume: settings.volume, rate: settings.rate, voiceName: settings.voiceName });
 }
@@ -256,6 +281,7 @@ function frame(now) {
   elapsed += dt;
   const mouth = voice.update(dt);
   const speaking = voice.speaking;
+  music.setDuck(speaking ? 0.32 : 1);
   const gesture = gestureQueue.shift() || null;
   if (moodUntil && now > moodUntil) mood = 'warm';
   try {
@@ -299,6 +325,14 @@ function start() {
       if (!status.voices) {
         setTimeout(() => voice.loadVoices(), 400);
       }
+      // Same gesture unlocks the ambience; the chime proves the speakers work.
+      return music.start();
+    })
+    .then((ok) => {
+      if (!ok) return;
+      music.setVolume(settings.volume * 0.6);
+      music.chime();
+      ui.toast('Sound on. Tap the speaker to mute.', 2400);
     })
     .catch(() => {});
   ui.hideStart();
@@ -314,6 +348,17 @@ document.getElementById('startOverlay')?.addEventListener('click', (e) => {
 
 // Auto-start when the operator opens the stage on a desktop (capture for OBS).
 if (!isMobile) setTimeout(() => start(), 1400);
+
+// Chrome blocks audio until the page has been touched. Desktop auto-start (OBS)
+// happens without a gesture, so the first touch anywhere unlocks voice + music.
+document.addEventListener(
+  'pointerdown',
+  () => {
+    voice.unlock().catch(() => {});
+    music.start().catch(() => {});
+  },
+  { once: true },
+);
 
 // Diagnostics on the splash card (useful when someone says "it does not work").
 function diagnostics() {

@@ -108,7 +108,7 @@ Other scripts:
 
 | Script | Purpose |
 | --- | --- |
-| `npm test` | 69 automated tests (`node:test`) |
+| `npm test` | 75 automated tests (`node:test`) |
 | `npm run preview` | Renders `docs/renders/*.png` with a CPU rasteriser (no GPU needed) |
 | `npm run dev:server` | Backend only |
 | `npm run dev:client` | Vite only (expects the backend on 3000) |

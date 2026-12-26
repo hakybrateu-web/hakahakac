@@ -19,7 +19,8 @@
 
       <section id="login" class="card login">
         <h2>Enter the admin token</h2>
-        <p>The token is printed in the server console at startup and stored in <code>data/admin-token.txt</code>.</p>
+        <p>The token is printed in the server console at startup and stored in <code>data/admin-token.txt</code>.
+          On a hosted instance it is in the host's log, e.g. Render → your service → <strong>Logs</strong>.</p>
         <form id="loginForm">
           <input id="token" type="password" autocomplete="current-password" placeholder="Admin token" required />
           <button type="submit">Sign in</button>
@@ -30,6 +31,7 @@
       <div id="dash" hidden>
         <section class="card">
           <h2>TikTok LIVE</h2>
+          <p class="hint">Type the username you are live from (the <code>@name</code> part is optional) and press Connect. Keep this page open: it drives the show.</p>
           <div class="row">
             <input id="username" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="TikTok @username of the LIVE" />
             <button id="connectBtn" class="primary">Connect</button>

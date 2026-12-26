@@ -45,3 +45,13 @@ test('nothing else in the stage markup is a hidden element styled with display',
     assert.doesNotMatch(css, new RegExp(`#${id}\\s*\\{[^}]*display:`), `#${id} must not force display`);
   }
 });
+
+test('the stage offers a way into the operator panel and a sound check', () => {
+  const html = read('index.html');
+  const adminLinks = [...html.matchAll(/href="\/admin"/g)].length;
+  assert.ok(adminLinks >= 1, 'the stage needs a visible link to /admin for TikTok connect');
+  assert.match(html, /id="adminLink"/);
+  assert.match(html, /connect TikTok/i);
+  assert.match(html, /id="soundTestBtn"/, 'the stage needs a sound test button');
+  assert.match(read('src/main.js'), /onSoundTest/, 'the sound test button must be wired up');
+});

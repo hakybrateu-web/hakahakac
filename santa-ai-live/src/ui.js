@@ -39,7 +39,7 @@ export function formatCount(n) {
   return String(v);
 }
 
-export function createUi({ onMute } = {}) {
+export function createUi({ onMute, onSoundTest } = {}) {
   const els = {
     status: $('status'),
     statusText: $('statusText'),
@@ -58,6 +58,7 @@ export function createUi({ onMute } = {}) {
     startBtn: $('startBtn'),
     startDiag: $('startDiag'),
     muteBtn: $('muteBtn'),
+    soundTestBtn: $('soundTestBtn'),
     fatal: $('fatal'),
     fatalText: $('fatalText'),
   };
@@ -66,6 +67,8 @@ export function createUi({ onMute } = {}) {
   let captionTimer = null;
   let testBadge = null;
   let muted = false;
+
+  els.soundTestBtn?.addEventListener('click', () => onSoundTest?.());
 
   els.muteBtn?.addEventListener('click', () => {
     muted = !muted;
