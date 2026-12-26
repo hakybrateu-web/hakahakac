@@ -155,7 +155,10 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
       scheduleRetry();
     });
     c.on('error', (err) => {
-      const message = typeof err === 'string' ? err : err?.message || 'connector error';
+      const message =
+        typeof err === 'string'
+          ? err
+          : err?.message || err?.error?.message || err?.reason || err?.name || 'connector error';
       logger.warn('tiktok', 'connector error', { message });
       setStatus({ status: 'error', message, error: message });
     });
