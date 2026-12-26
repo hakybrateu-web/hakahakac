@@ -11,7 +11,7 @@ The whole project lives in [`santa-ai-live/`](santa-ai-live/README.md).
 ```bash
 cd santa-ai-live
 npm ci
-npm run build   # optional: dist/ is usable as-is
+npm run build   # required on a fresh clone (Render/Docker do it for you)
 npm start       # stage: http://localhost:3000  admin: http://localhost:3000/admin
 ```
 
