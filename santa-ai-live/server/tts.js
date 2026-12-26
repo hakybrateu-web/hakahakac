@@ -29,6 +29,8 @@ export function createTts({ config } = {}) {
   const memory = new Map(); // hash -> {file, estimateMs, words}
   let failures = 0;
   let pausedUntil = 0;
+  let lastError = null;
+  let lastOkAt = null;
   let inflight = 0;
   const waiting = [];
 
@@ -117,6 +119,7 @@ export function createTts({ config } = {}) {
 
   function noteFailure(err) {
     failures++;
+    lastError = String((err && err.message) || err).slice(0, 300);
     logger.warn('tts', 'Edge TTS failed', { error: String(err && err.message), failures });
     if (failures >= cfg.pauseAfterFailures) {
       pausedUntil = Date.now() + cfg.pauseMs;
@@ -159,6 +162,7 @@ export function createTts({ config } = {}) {
         const entry = { file, url: audioUrl(hash), estimateMs, words: meta.words };
         memory.set(hash, entry);
         failures = 0;
+        lastOkAt = Date.now();
         logger.info('tts', 'voice line synthesized', { chars: text.length, ms: estimateMs });
         return entry;
       } catch (err) {
@@ -178,6 +182,9 @@ export function createTts({ config } = {}) {
       failures,
       pausedUntil: pausedUntil || null,
       cacheDir: cfg.cacheDir,
+      paused: Date.now() < pausedUntil,
+      lastError,
+      lastOkAt,
       error: importError,
     };
   }

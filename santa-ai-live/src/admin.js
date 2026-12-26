@@ -14,6 +14,30 @@ function showDash() {
   $('dash').hidden = false;
   connectSocket();
   loadLog();
+  loadTtsStatus();
+}
+
+// The stage can be silent for two very different reasons: the server cannot
+// synthesize (Edge voice blocked/failing) or the device cannot play it. This
+// line tells the operator which one it is, without reading server logs.
+async function loadTtsStatus(probe = false) {
+  const hint = $('ttsHint');
+  if (!hint) return;
+  hint.textContent = probe ? 'Testing the server voice…' : 'Checking the server voice…';
+  try {
+    const data = await fetch(`/api/tts-status${probe ? '?probe=1' : ''}`, { cache: 'no-store' }).then((r) => r.json());
+    const tts = data.tts || {};
+    const parts = [
+      `Server voice: ${tts.engine === 'edge' ? 'Edge (ready)' : 'not available, device voice is used'}`,
+      `failures ${tts.failures ?? 0}`,
+    ];
+    if (tts.paused) parts.push('paused after errors');
+    if (tts.lastError) parts.push(`last error: ${tts.lastError}`);
+    if (data.probe) parts.push(data.probe.synthesized ? `probe OK in ${data.probe.ms} ms` : `probe FAILED (${data.probe.ms} ms)`);
+    hint.textContent = parts.join(' · ');
+  } catch (err) {
+    hint.textContent = `Could not read the voice status: ${err.message}`;
+  }
 }
 
 async function login(value) {
@@ -37,6 +61,8 @@ $('loginForm').addEventListener('submit', (e) => {
 });
 
 if (token) login(token);
+
+$('probeBtn')?.addEventListener('click', () => loadTtsStatus(true));
 
 // ----------------------------------------------------------------- data feed
 let socket = null;

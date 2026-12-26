@@ -105,6 +105,34 @@ app.get('/health', (req, res) => res.json({ ok: true, version: VERSION, uptime: 
 
 app.get('/api/state', (req, res) => res.json({ ok: true, state: game.state(), version: VERSION }));
 
+// Voice diagnostics: no secrets, safe to expose, and the single fastest way to
+// answer "why is Santa silent?" on a hosted instance. `?probe=1` performs a real
+// synthesis so a failing Edge TTS link is visible instead of silent.
+app.get('/api/tts-status', async (req, res) => {
+  const status = tts.status();
+  if (req.query.probe) {
+    const started = Date.now();
+    let entry = null;
+    try {
+      entry = await tts.synthesize('Ho ho ho, the workshop voice is working.');
+    } catch (err) {
+      status.probeError = String((err && err.message) || err);
+    }
+    res.json({
+      ok: true,
+      probe: {
+        ms: Date.now() - started,
+        synthesized: !!entry,
+        bytes: entry ? fs.statSync(entry.file).size : 0,
+        url: entry ? entry.url : null,
+      },
+      tts: tts.status(),
+    });
+    return;
+  }
+  res.json({ ok: true, tts: status });
+});
+
 app.get('/api/log', requireAdmin, (req, res) => res.json({ ok: true, entries: recentLog(150) }));
 
 app.post('/api/admin/login', (req, res) => {

@@ -140,6 +140,7 @@ export class VoicePlayer {
     const useAudio = !msg.forceSilent && settings.voiceEnabled !== false && msg.audioUrl && settings.ttsEngine !== 'browser' && this.ctx;
     if (useAudio) {
       this.playAudio(msg).catch((err) => {
+        this.lastError = String((err && err.message) || err).slice(0, 160);
         console.warn('[voice] audio failed, falling back to the device voice', err);
         this.playSynth(msg);
       });
@@ -262,6 +263,7 @@ export class VoicePlayer {
       lipSyncMode: this.mode,
       model: this.modelState,
       engine: this.spokenWith,
+      lastError: this.lastError || null,
       last: this.lastResult,
       recent: this.engineLog.slice(-5),
     };

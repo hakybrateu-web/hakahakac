@@ -3,7 +3,7 @@
 // schedule notes out of order - the actual sound needs a real browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bellHz, chordAt, bellStepAt, bellSchedule, WorkshopMusic } from '../src/music.js';
+import { bellHz, chordAt, bellStepAt, bellSchedule, SFX, WorkshopMusic } from '../src/music.js';
 
 test('bells follow equal temperament from C5', () => {
   assert.equal(bellHz(0), 523.25);
@@ -46,4 +46,24 @@ test('the ambience stays silent until a gesture unlocks it', () => {
   music.chime();
   music.stop();
   assert.equal(music.playing, false);
+});
+
+test('the event cues are short, ascending and quiet', () => {
+  for (const kind of ['join', 'gift', 'like', 'tap']) {
+    const cue = SFX[kind];
+    assert.ok(cue, `missing cue: ${kind}`);
+    assert.ok(cue.notes.length >= 1 && cue.notes.length <= 4);
+    assert.ok(cue.level > 0 && cue.level <= 0.15, `${kind} must stay under the voice`);
+    assert.ok(cue.dur > 0 && cue.dur <= 0.25);
+    for (const hz of cue.notes) assert.ok(hz >= 300 && hz <= 2100, `${kind} tone out of range`);
+  }
+  assert.deepEqual(SFX.join.notes, [...SFX.join.notes].sort((a, b) => a - b));
+  assert.deepEqual(SFX.gift.notes, [...SFX.gift.notes].sort((a, b) => a - b));
+  assert.notEqual(SFX.gift.notes[0], SFX.join.notes[0]);
+});
+
+test('event cues are silent until the audio context exists', () => {
+  const music = new WorkshopMusic();
+  assert.equal(music.sfx('gift'), false);
+  assert.equal(music.sfx('nonsense'), false);
 });
