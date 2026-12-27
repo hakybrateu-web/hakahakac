@@ -247,6 +247,9 @@ event types and how many events reached Santa. Read it before changing anything.
 - **Frames counting, decoded 0.** TikTok changed the message format and the
   library cannot read it. Try the daily update of `tiktok-live-connector`; until
   then this project cannot do more than name the problem.
+- **Remember the disk.** On a host with an ephemeral disk (Render free tier) a
+  deploy forgets the pasted cookie and the model key; paste them again after it.
+  `TIKTOK_SESSION_ID` / `TIKTOK_SIGN_API_KEY` in the environment survive deploys.
 - **Decoded counting, "sent to Santa" 0.** The messages arrive with a shape the
   mapper does not know. The log lines "decoded message type" name exactly which
   type is missing from `mapEvent()` in `server/tiktok.js`.
