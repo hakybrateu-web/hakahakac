@@ -48,6 +48,10 @@
               browser, log in, then copy <code>sessionid</code> and <code>tt-target-idc</code> from the site
               cookies. A sign-server key (Euler Stream) works too. Then press Connect again.
             </p>
+            <p class="hint">
+              It is stored on the server's disk. A host without a disk (Render's free tier) forgets
+              it on the next deploy, exactly like the model key: paste it again after a deploy.
+            </p>
             <div class="row">
               <input id="ttSession" type="password" autocomplete="off" spellcheck="false" placeholder="sessionid cookie" />
               <input id="ttIdc" type="text" autocomplete="off" spellcheck="false" placeholder="tt-target-idc (useast1a)" />
