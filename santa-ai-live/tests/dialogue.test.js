@@ -87,12 +87,18 @@ test('unknown questions are answered honestly without inventing facts', () => {
   assert.equal(line.mood, 'thoughtful');
 });
 
-test('comments with nothing to answer are left alone', () => {
+test('junk is left alone, while a laugh or a statement gets a reaction', () => {
   const d = engine();
-  for (const text of ['ok', 'lol', 'first', '❤️', 'nice']) {
+  for (const text of ['ok', 'first', 'nice', 'aaaaaaaa', '1234567']) {
     assert.equal(d.forChat(viewer, text, {}), null, `${text} must not be answered with a random line`);
   }
-  // ...while a subject or a question always gets an answer.
+  // A laugh, an emoji or a real sentence keeps the room alive.
+  const laugh = d.forChat(viewer, 'lol', {});
+  assert.ok(laugh && /ho ho|ha/i.test(laugh.text), 'a laugh gets a laugh back');
+  assert.ok(d.forChat(viewer, '❤️', {}), 'a heart gets a warm line');
+  const statement = d.forChat(viewer, 'biza kurton duguje pare', {});
+  assert.ok(statement && statement.text.length > 10, 'a statement gets a reaction');
+  // ...and a subject or a question always gets an answer.
   assert.ok(d.forChat(viewer, 'i like reindeer', {}));
   assert.ok(d.forChat(viewer, 'how old are you?', {}));
 });
@@ -113,4 +119,39 @@ test('Christmas countdown is correct around the holiday', () => {
   assert.equal(daysToChristmas(new Date(Date.UTC(2026, 11, 24))), 1);
   assert.equal(daysToChristmas(new Date(Date.UTC(2026, 11, 26))), 364);
   assert.match(christmasPhrase(new Date(Date.UTC(2026, 11, 25))), /Christmas Day/);
+});
+
+test('the same question does not get the same answer twice in a row', () => {
+  const d = engine();
+  const seen = new Set();
+  let previous = null;
+  for (let i = 0; i < 8; i++) {
+    const line = d.forChat(viewer, 'kakvo je vreme kod vas?', {});
+    assert.ok(line);
+    assert.notEqual(line.text, previous, 'the line must change between answers');
+    previous = line.text;
+    seen.add(line.text);
+  }
+  assert.ok(seen.size >= 4, `only ${seen.size} distinct answers in 8 tries`);
+});
+
+test('gift thanks keep changing instead of cycling the same two lines', () => {
+  const d = engine();
+  const seen = new Set();
+  for (let i = 0; i < 10; i++) {
+    const line = d.forEvent('gift', viewer, { giftName: 'Rose', coins: 5 });
+    assert.ok(line);
+    seen.add(line.text);
+  }
+  assert.ok(seen.size >= 8, `only ${seen.size} distinct gift lines in 10 gifts`);
+});
+
+test('a flooded chat gets a line about the room, in its language', () => {
+  const d = engine();
+  const en = d.crowdLine('en');
+  const sr = d.crowdLine('sr');
+  assert.match(en.text, /chat|workshop|sleigh|beard/i);
+  assert.equal(en.lang, 'en');
+  assert.equal(sr.lang, 'sr');
+  assert.match(sr.text, /chat|radionici|sanki|brada/i);
 });

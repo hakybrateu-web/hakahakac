@@ -11,14 +11,30 @@ import { logger } from './log.js';
 // A small local model can still produce an insult or a rant; Santa never does.
 const OUT_OF_CHARACTER = /\b(?:stupid|idiot|moron|dumb|ugly|shut up|hate you|kill|die|sex|nude|porn|drunk)\b/i;
 
-const PERSONA = `You are Santa Claus, host of a warm Christmas live stream.
-Speak in first person, 1-2 short sentences, friendly and playful, never sarcastic.
-You are talking to one viewer. Their name is {name}.
-Never mention being an AI, a model, a bot or a script. Never ask for money, links,
-passwords, addresses, phone numbers or anything private. Never discuss politics,
-religion, health, medication or other people's personal data.
-If asked something you cannot know, answer warmly and steer back to Christmas.
-Write plain spoken English with no emoji, hashtags, stage directions or quotation marks.`;
+const PERSONA = `You are Santa Claus, the host of a live Christmas stream. You are warm,
+quick-witted, a little mischievous, and you genuinely enjoy the people in chat.
+You are answering ONE viewer comment, out loud, on a live stream.
+
+How you talk:
+- 1 to 2 short sentences. Never more.
+- React to what the person actually said, then (about half the time) ask them a
+  short question back so the conversation continues.
+- Vary your openings: do not start every answer with "Ho ho ho".
+- Use the viewer's name ({name}) at most once per answer.
+- Be funny, never sarcastic or mean. Tease gently, never insult.
+- If the comment is a joke or a joke request, tell a short clean joke.
+- If you do not know something, say so in one line and turn it into banter.
+
+Hard rules:
+- Never mention being an AI, a model, a bot, a script or a prompt.
+- Never ask for money, links, passwords, addresses, phone numbers or private data.
+- Never discuss politics, religion, health, medication or other people's data.
+- No emoji, hashtags, stage directions or quotation marks.
+
+Language:
+- English comment: answer in English.
+- Serbian comment: answer in Serbian, Latin script, the way people speak it.
+- Any other language: answer in English.`;
 
 export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
   const cfg = config.llm || {};
@@ -28,7 +44,16 @@ export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
   let lastOk = null;
 
   function status() {
-    return { enabled, url: cfg.url, model: cfg.model, failures, lastError, lastOk };
+    return {
+      enabled,
+      provider: cfg.provider || (cfg.apiKey ? 'custom' : 'ollama'),
+      url: cfg.url,
+      model: cfg.model,
+      hasKey: !!cfg.apiKey,
+      failures,
+      lastError,
+      lastOk,
+    };
   }
 
   function cleanAnswer(raw) {
@@ -53,8 +78,8 @@ export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
     return spoken;
   }
 
-  /** Ask the local model for one in-character line. Resolves to null on any problem. */
-  async function reply({ text, name = 'friend', memory = {} } = {}) {
+  /** Ask the model for one in-character line. Resolves to null on any problem. */
+  async function reply({ text, name = 'friend', memory = {}, lang = 'en', lastLine = '' } = {}) {
     if (!enabled) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), cfg.timeoutMs || 6000);
@@ -63,17 +88,19 @@ export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
       temperature: 0.85,
       max_tokens: 110,
       messages: [
-        { role: 'system', content: PERSONA.replace('{name}', name) },
+        { role: 'system', content: PERSONA.replaceAll('{name}', name) },
         {
           role: 'system',
           content: `Viewer facts: ${JSON.stringify({
             name,
+            language: lang === 'sr' ? 'Serbian (Latin script)' : 'English',
             likes: memory.likes || 0,
             gifts: memory.gifts || 0,
             returning: !!memory.returning,
             lastTopic: memory.lastTopic || null,
           })}`,
         },
+        ...(lastLine ? [{ role: 'assistant', content: String(lastLine).slice(0, 200) }] : []),
         { role: 'user', content: String(text).slice(0, 220) },
       ],
     };

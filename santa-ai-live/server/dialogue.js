@@ -5,7 +5,7 @@
 import * as L from './lines.js';
 import { speakable } from './moderation.js';
 import { analyzeComment, classify, topicById, quoteSnippet } from './understanding.js';
-import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, srNumberWord } from './serbian.js';
+import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, STATEMENT_SR, EMOJI_SR, GIFT_ASK_SR, srNumberWord } from './serbian.js';
 
 export { classify };
 
@@ -35,16 +35,20 @@ export function christmasPhrase(now = new Date()) {
 // ------------------------------------------------------------------ the engine
 export function createDialogue({ config, random = Math.random, now = () => Date.now() } = {}) {
   const recentLines = []; // global anti-repetition window
+  let lastPicked = ''; // never say the same line twice in a row
   const recentSet = new Set();
   const RECENT_MAX = 90;
 
   function pick(pool, vars = {}, { span = 12 } = {}) {
     if (!pool || !pool.length) return '';
     const fresh = pool.filter((line) => !recentSet.has(line));
-    const candidates = fresh.length ? fresh : pool;
+    // When a pool is used up, reuse it - but never the line that just played.
+    const recycled = pool.length > 1 ? pool.filter((line) => line !== lastPicked) : pool;
+    const candidates = fresh.length ? fresh : recycled;
     // Prefer lines from the first `span` unused ones so the same joke does not cycle.
     const slice = candidates.slice(0, Math.max(1, Math.min(span, candidates.length)));
     const line = slice[Math.floor(random() * slice.length)] || candidates[0];
+    lastPicked = line;
     remember(line);
     return fill(line, vars);
   }
@@ -70,7 +74,10 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
    */
   function chatReply(viewer, core, { mood = 'warm', gesture = 'talk', priority = 72, ask = null, askChance = 0.3, lang = 'en' } = {}) {
     let text = String(core || '').trim();
-    if (ask && chance(askChance)) text = `${text} ${ask}`;
+    // Two questions in a row ("... Kakvo je vreme kod tebe? Koliko je hladno kod
+    // tebe?") sounds like a script. One question per line is enough.
+    const alreadyAsks = /\?\s*$/.test(text);
+    if (ask && !alreadyAsks && chance(askChance)) text = `${text} ${ask}`;
     // Sentence case: a reply that starts on "pizza?" looks like a fragment.
     text = text.charAt(0).toUpperCase() + text.slice(1);
     return { text: speakable(text, config?.maxLineChars ?? 240, { lang }), lang, mood, gesture, priority };
@@ -98,6 +105,32 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     'Tap that heart, {name}! Every heart keeps the workshop warm, or at least that is what I tell the elves.',
     'Likes are lovely, {name}. They make the lights twinkle, and the elves competitive.',
   ];
+  // Said when the room is flooding him with comments, so he sounds aware of the
+  // audience instead of answering into a void.
+  const CROWD_EN = [
+    'Ho ho, the chat is moving faster than the sleigh tonight. I am reading all of it.',
+    'So many of you at once! The elves cannot keep up and they are only writing names.',
+    'I see you all. One at a time, or my beard will fall off from the talking.',
+    'This is the busiest workshop has been all week. Keep them coming.',
+  ];
+  const CROWD_SR = [
+    'Ho ho, chat se večeras kreće brže od sanki. Čitam sve.',
+    'Toliko vas je odjednom! Vilenjaci ne mogu da postignu, a samo pišu imena.',
+    'Vidim vas sve. Polako, jedno po jedno, inače će mi brada otpasti od priče.',
+    'Ovako živo nije bilo cele nedelje. Samo nastavite.',
+  ];
+
+  /** A line for a room full of comments, in the room's language. */
+  function crowdLine(lang = 'en') {
+    const pool = lang === 'sr' ? CROWD_SR : CROWD_EN;
+    return { text: speakable(pick(pool, {}), config?.maxLineChars ?? 240, { lang }), lang, mood: 'cheerful', gesture: 'talk', priority: 80 };
+  }
+
+  const LAUGH = [
+    'Ho ho ho! Glad I am entertaining you, {name}.',
+    'Ha! At least somebody in this workshop is laughing, {name}.',
+    'Ho ho, {name}, a laugh is the best present and it does not need wrapping.',
+  ];
   const SMALLTALK = [
     'Ho ho, warm as a fresh batch of gingerbread, {name}, and busy as an elf with a hammer.',
     'Very well, {name}, thank you for asking. The cocoa is hot and the reindeer are behaving. Mostly.',
@@ -108,6 +141,26 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     'Nine is a serious age, {name}. Old enough to help, young enough to still believe the elves are shy.',
     'At {years} you are officially old enough to be trusted with the cocoa. Do not tell the elves.',
   ];
+  // A statement is not a question, but answering it keeps the room alive. The
+  // line reacts to what was said (or to the quote, when it is clean) and asks for
+  // more, so it never sounds like a random Christmas line.
+  const STATEMENT_EN = [
+    'Ha, {name}, you have my attention. Tell me more about that.',
+    '“{quote}”? I did not expect that tonight, {name}. Go on.',
+    'Noted, {name}. The elves will be discussing that all evening.',
+    'I like the way you think, {name}. Say more.',
+    'Ho ho, {name}, you are my favourite conversation of the evening. What else is new?',
+    'Ah, so that is how it is, {name}. And what do you make of it?',
+    'I know everything about presents, {name}, but you clearly know something I do not. Tell me.',
+    'The workshop will be retelling that for weeks, {name}. Give me one more detail.',
+    'Well now, {name}, you have made an old man curious. Continue.',
+  ];
+  const EMOJI_EN = [
+    'I see the hearts, {name}! Ho ho ho, and one big one back to you.',
+    'Ho ho, {name}, an emoji says a lot. Received!',
+    '{name}, that arrived without words, but the heart is clear. Thank you!',
+  ];
+
   const SELF_NAME = [
     '{statedName}! A good name for the nice list, {name}.',
     'Well met, {statedName}. I shall remember that when I check the list twice.',
@@ -123,11 +176,12 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     const lang = viewer?.memory?.lang === 'sr' ? 'sr' : 'en';
     const ctx = { name: friendlyName(viewer?.sayName || viewer?.displayName || 'friend'), gift: payload.giftName || 'gift', count: payload.count || 1, coins: payload.coins || 0 };
     const busy = !!opts.busy;
+    const withAsk = (core, asks) => (chance(0.22) ? `${core} ${pick(asks, ctx)}` : core);
     if (lang === 'sr') {
       const streak = ctx.count > 1 && (!busy || ctx.coins >= 100);
       const pool = streak ? GIFTS_SR.streak : ctx.coins >= 100 || ctx.count >= 20 ? GIFTS_SR.big : ctx.coins >= 10 ? GIFTS_SR.mid : GIFTS_SR.small;
       return {
-        text: speakable(pick(pool, ctx), config?.maxLineChars, { lang }),
+        text: speakable(withAsk(pick(pool, ctx), GIFT_ASK_SR), config?.maxLineChars, { lang }),
         lang,
         mood: streak || ctx.coins >= 100 ? 'excited' : 'grateful',
         gesture: streak || ctx.coins >= 100 ? 'celebrate' : 'thank',
@@ -135,12 +189,12 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
       };
     }
     if (ctx.count > 1 && (!busy || ctx.coins >= 100)) {
-      return { text: speakable(pick(L.GIFT_STREAK, ctx), config?.maxLineChars, { lang }), lang, mood: 'excited', gesture: 'celebrate', priority: 96 };
+      return { text: speakable(withAsk(pick(L.GIFT_STREAK, ctx), L.GIFT_ASK), config?.maxLineChars, { lang }), lang, mood: 'excited', gesture: 'celebrate', priority: 96 };
     }
     const tier = ctx.coins >= 100 || ctx.count >= 20 ? L.GIFTS_BIG : ctx.coins >= 10 ? L.GIFTS_MID : L.GIFTS_SMALL;
     const big = tier === L.GIFTS_BIG;
     return {
-      text: speakable(pick(tier, ctx), config?.maxLineChars, { lang }),
+      text: speakable(withAsk(pick(tier, ctx), L.GIFT_ASK), config?.maxLineChars, { lang }),
       lang,
       mood: big ? 'surprised' : 'grateful',
       gesture: big ? 'celebrate' : 'thank',
@@ -166,6 +220,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     compliment: L.COMPLIMENTS,
     goodbye: L.GOODBYES,
     joke: L.JOKES,
+    laugh: LAUGH,
     song: L.SONGS,
     rude: L.RUDE,
     followask: FOLLOWASK,
@@ -177,12 +232,12 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     const name = friendlyName(viewer.sayName || viewer.displayName || 'friend');
     const ctx = { name, now: new Date(now()) };
     const a = analyzeComment(text);
-    const sr = a.lang === 'sr';
+    const sr = a.lang === 'sr' || ((a.kind === 'emoji' || a.social === 'laugh') && viewer?.memory?.lang === 'sr');
     const lang = sr ? 'sr' : 'en';
     const social = (key) => (sr ? SOCIAL_SR[key] : EN_SOCIAL[key] || L.RUDE);
     const reply = (core, opts = {}) => chatReply(viewer, core, { ...opts, lang });
 
-    if (!meta.safeOnly && !a.social && !a.topics.length && !a.statedName && !a.statedAge && !a.meaningful) {
+    if (!meta.safeOnly && !a.social && !a.topics.length && !a.statedName && !a.statedAge && !a.meaningful && a.kind !== 'emoji') {
       return null;
     }
     if (meta.safeOnly) {
@@ -193,10 +248,10 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     }
 
     // 1. Social cues: answer the thing that was actually said, in its language.
-    if (a.social && ['greet', 'thanks', 'love', 'compliment', 'goodbye', 'joke', 'song', 'followask', 'likeask', 'smalltalk'].includes(a.social)) {
+    if (a.social && ['greet', 'thanks', 'love', 'compliment', 'goodbye', 'joke', 'song', 'followask', 'likeask', 'smalltalk', 'laugh'].includes(a.social)) {
       const pool = social(a.social);
       const mood =
-        a.social === 'greet' ? 'cheerful'
+        a.social === 'greet' || a.social === 'laugh' ? 'cheerful'
           : a.social === 'thanks' || a.social === 'compliment' ? 'grateful'
             : a.social === 'love' ? 'warm'
               : a.social === 'goodbye' ? 'warm'
@@ -204,6 +259,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
                   : a.social === 'song' ? 'playful' : 'cheerful';
       const gesture =
         a.social === 'greet' || a.social === 'goodbye' ? 'wave'
+          : a.social === 'laugh' ? 'laugh'
           : a.social === 'thanks' || a.social === 'compliment' ? 'thank'
             : a.social === 'love' ? 'heart'
               : a.social === 'joke' ? 'laugh'
@@ -261,9 +317,24 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
       });
     }
 
-    // 4. Everything else is left alone. Silence is part of feeling live.
+    // 4. A statement with something in it gets a reaction and a question back.
+    // Only comments with no readable content at all stay silent.
+    if (a.meaningful) {
+      const quote = a.quotable && a.words >= 3 ? quoteSnippet(text) : null;
+      const base = sr ? STATEMENT_SR : STATEMENT_EN;
+      const pool = quote ? base : base.filter((line) => !line.includes('{quote}'));
+      return reply(pick(pool, { ...ctx, quote: quote || '' }), {
+        mood: 'cheerful',
+        gesture: 'listen',
+        priority: 58,
+        askChance: 0,
+      });
+    }
+    if (a.kind === 'emoji') {
+      return reply(pick(sr ? EMOJI_SR : EMOJI_EN, ctx), { mood: 'warm', gesture: 'heart', priority: 52, askChance: 0 });
+    }
     return null;
   }
 
-  return { forEvent, forChat, pick, remember, classify };
+  return { forEvent, forChat, crowdLine, pick, remember, classify };
 }

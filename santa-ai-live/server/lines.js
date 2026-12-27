@@ -34,6 +34,14 @@ export const GIFTS_SMALL = [
   'A {gift} from {name}! Wonderful. I can hear the reindeer applauding, or that might be the fire.',
   '{name}, thank you! A {gift} is exactly what this old workshop needed.',
   'Ho ho! {name} sent a {gift}. The elves are already wrapping it back up to give to you.',
+  'A {gift} lands on the workbench! {name}, the elves have already claimed it. I am fighting them for it.',
+  '{name}, you are too kind. A {gift}! I shall wear it to the sleigh and pretend it is a uniform.',
+  'That {gift} from {name} just made the reindeer look up. They never look up.',
+  'Ho ho, {name}, a {gift}! The cocoa tin is officially full, and so is my heart.',
+  'Noted in the ledger, {name}: one {gift}, one very grateful Santa, zero reindeer impressed.',
+  'A {gift}! {name}, you have excellent taste in gifts and in stream hosts.',
+  'Thank you, {name}! I shall put the {gift} next to the fire where everyone can admire it.',
+  'Ho ho ho! {name} with a {gift}. The elves are singing, badly, but singing.',
 ];
 
 export const GIFTS_MID = [
@@ -43,6 +51,13 @@ export const GIFTS_MID = [
   '{name}, a {gift}! Beautiful. I am writing your name in the good book twice, in gold.',
   'Ho ho! A {gift} from {name}! The reindeer are jealous, and they do not even get presents.',
   'Thank you, {name}! A {gift} arrives and suddenly the whole workshop smells like cinnamon.',
+  'Ho ho! A {gift} from {name}! I have seen a lot of Christmases and I still love this part.',
+  '{name}, that is a proper gift. A {gift}! The sleigh is getting heavier and I am not complaining.',
+  'A {gift} for the workshop, from {name}! The fire just got warmer, and it was already warm.',
+  'Look at that, {name} sent a {gift}. The elves are pretending not to be excited. They are excited.',
+  '{name}, a {gift}! You have just earned a mention in the nice list, in bold letters.',
+  'Ho ho, {name}! A {gift}! Mrs Claus will say I do not need more gifts. She is wrong.',
+  'A {gift} from {name}! I shall tell the reindeer a very exaggerated version of this story.',
 ];
 
 export const GIFTS_BIG = [
@@ -52,6 +67,12 @@ export const GIFTS_BIG = [
   'Ho ho ho, {name}, a {gift}! The workshop bells just rang by themselves. That was not me, I promise.',
   'A {gift} from {name}! Bless you. Mrs Claus will hear about this, and she will approve.',
   '{name}, that {gift} is magnificent! The elves want a photograph. I do not know how to take one, but they want it.',
+  'A {gift} from {name}! The whole North Pole felt that one. Even the snow stopped to look.',
+  '{name}! A {gift}! I shall have the elves build a small monument. Nothing too showy. A medium monument.',
+  'Ho ho ho! {name}, a {gift}! The sleigh just polished itself out of respect.',
+  '{name} sent a {gift}! By the beard of me, that is the highlight of the evening.',
+  'A {gift} from {name}! I am writing this down so the reindeer never forget who is the favourite.',
+  '{name}, a {gift}! The workshop choir has started, unasked. That is the highest honour we have.',
 ];
 
 export const GIFT_STREAK = [
@@ -59,6 +80,20 @@ export const GIFT_STREAK = [
   'Ho ho ho, {name}, that is {count} {gift}! Somebody stop this generous soul before the sleigh tips over!',
   '{count} {gift} from {name}! You are single handedly keeping Christmas in business.',
   'The workshop is shaking, {name} sent {count} {gift}! Absolutely magnificent.',
+  'That is {count} {gift} from {name}! The elves have run out of confetti and started using flour.',
+  '{name} again! {count} {gift}! I am going to have to rename the good list after you.',
+  'Hold on to your hats, {name} is at {count} {gift}! The reindeer are doing a lap of honour.',
+  '{count} {gift}, {name}! At this rate the sleigh will need a second sleigh.',
+  'Ho ho ho, {name}, {count} {gift}! You have beaten the elves at their own generosity game.',
+];
+
+/** Occasionally a gift also gets a question back, so the room keeps talking. */
+export const GIFT_ASK = [
+  'What is on your list this year, {name}?',
+  'Tell me, {name}, have you been good?',
+  'What is your favourite part of Christmas, {name}?',
+  'Do the reindeer get a carrot from you, {name}?',
+  'And what are you drinking tonight, {name}? Cocoa, I hope.',
 ];
 
 export const THANKS = [

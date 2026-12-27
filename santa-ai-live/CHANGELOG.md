@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.5.0 — he reads the room again
+
+**The ten-second window is gone.** 1.4.0 was too strict: with speech lasting 5-7 s
+and a 10 s window, Santa answered roughly one comment a minute unbroken chat felt
+like he only spoke for gifts. Now the scheduler answers **within about a second
+when the stage is quiet**, never faster than `COMMENT_GAP_MS` (1.5 s) while chat
+is busy, always finishes the line he is on before starting the next, and drops
+anything older than 45 s instead of answering it late.
+
+**Statements get a reaction.** A comment that is not a question used to be
+silence. Now a real sentence gets a line that reacts to it and asks for more
+("Reci mi više o tome", "You have my attention"), a laugh gets a laugh
+(`lol`, `hahaha`), an emoji gets a warm line, and only chat filler (`ok`,
+`first`, `nice`), mash and number spam stay silent.
+
+**Less repetition, everywhere.**
+- Serbian topic answers: 2 → 5-6 per subject (22 subjects), English 3-4 → 6-7.
+- Gift thanks: 12-15 lines per tier in English, 10-12 in Serbian, plus an
+  optional question back, so a stream of gifts no longer cycles two lines.
+- The picker never plays the same line twice in a row, even when it has to
+  recycle a pool.
+- Follow-up questions are skipped when the answer already ends in a question.
+
+**He is aware of the room.** When six or more comments pile up at once, Santa
+answers the crowd itself ("Chat is moving faster than the sleigh tonight") at
+most once every two minutes, in the language of the room.
+
+**Real conversational AI is now one environment variable away.** The OpenAI-
+compatible client gained provider presets and a much better prompt:
+- `LLM_PROVIDER=groq | openrouter | google | ollama | custom`, `LLM_API_KEY`
+  (free tiers work; no paid API is required or shipped),
+- the model answers questions, statements and small talk (not only "unknown"
+  questions), is told to answer **in the comment's language**, sees the viewer's
+  facts and the previous line so it does not repeat itself,
+- every answer is still filtered before it is spoken, and the built-in brain
+  speaks whenever the model is slow, down or out of character.
+
+**Tests.** 140 tests, all passing; new ones for statement/laugh reactions,
+answer variety (no immediate repeats), gift variety, crowd lines, the Serbian
+language hint to the model and the model answering a statement.
+
 ## 1.4.0 — he reads the room every ten seconds
 
 **Comments are presented in windows, not one reply per comment.** Every comment

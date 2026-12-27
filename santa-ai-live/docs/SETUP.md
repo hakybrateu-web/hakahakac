@@ -72,7 +72,8 @@ a working default; the game starts with no `.env` at all.
 | `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
 | `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
 | `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
-| `COMMENT_WINDOW_MS` | `10000` | How often the collected comments are presented to Santa (one answer per window) |
+| `COMMENT_GAP_MS` | `1500` | Minimum gap between two comment answers while chat is busy (he answers at once when the stage is quiet) |
+| `COMMENT_BATCH_MS` | `350` | A burst of comments gets this long to arrive, so Santa answers one of them, not the first |
 | `COMMENT_STALE_MS` | `45000` | A comment older than this is dropped instead of answered late |
 | `COMMENT_BUFFER_MAX` | `60` | Memory cap for the waiting comments |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
@@ -83,10 +84,11 @@ a working default; the game starts with no `.env` at all.
 | `TTS_TIMEOUT_MS` | `12000` | Per-line synthesis timeout |
 | `TTS_PAUSE_AFTER_FAILURES` | `2` | Consecutive failures before the server voice pauses |
 | `TTS_PAUSE_MS` | `120000` | Pause length before retrying the server voice |
-| `LLM_ENABLED` | `0` | Use a local OpenAI-compatible model for unknown questions |
-| `LLM_URL` | `http://127.0.0.1:11434/v1/chat/completions` | Ollama default |
-| `LLM_MODEL` | `llama3.2:3b` | Any local model |
-| `LLM_API_KEY` | empty | Only for a local server that requires one; never a paid key |
+| `LLM_ENABLED` | `0` | Turn the conversation model on. Setting `LLM_API_KEY` with a hosted provider is enough to switch it on |
+| `LLM_PROVIDER` | `ollama` (`groq` when a key is set) | `ollama` / `groq` / `openrouter` / `google` / `custom` — fills in URL and model |
+| `LLM_URL` | provider default | Any OpenAI-compatible chat-completions URL |
+| `LLM_MODEL` | provider default | e.g. `llama-3.3-70b-versatile` (Groq), `gemini-2.0-flash` (Google) |
+| `LLM_API_KEY` | empty | Your own key. Free tiers work; the project ships no key and never uses a paid API |
 | `CHAT_REPLY_COOLDOWN_MS` | `6500` | Global gap between chat answers |
 | `PER_VIEWER_CHAT_COOLDOWN_MS` | `22000` | Per-viewer gap |
 | `ALLOW_SIMULATION` | `0` | `1` enables the admin test-event buttons (labelled TEST). Keep 0 on a real stream |
@@ -179,3 +181,28 @@ clear-memory,check-comment}` and `/api/log`. Avatars: `/avatar/:uid`. Audio:
 | Avatars are coloured initials | TikTok’s signed URL expired or hotlink-blocked; the fallback is intentional. Cached avatars keep working for 10 minutes |
 | Text becomes captions only | Voice disabled, `TTS_ENGINE=off`, or the device has no English speech voice |
 | `ALLOW_SIMULATION` enabled | Only for testing; events are labelled TEST and the panel hides test buttons when off |
+
+## Optional: real conversational AI (free tier)
+
+The built-in brain answers from a curated knowledge base and never fails. If you
+want open-ended conversation, plug in a model — the show still runs if it dies.
+
+1. Make a **free** API key at one of these (no card needed at the time of writing):
+   - Groq — https://console.groq.com/keys
+   - OpenRouter — https://openrouter.ai/keys (pick a `:free` model)
+   - Google AI Studio — https://aistudio.google.com/apikey
+2. On the host (Render → Environment) set:
+   ```
+   LLM_PROVIDER=groq
+   LLM_API_KEY=gsk_...
+   ```
+   `LLM_URL` and `LLM_MODEL` are filled from the provider preset; override them
+   if you want a different model. A local Ollama instead: `LLM_ENABLED=1` with
+   `LLM_URL=http://127.0.0.1:11434/v1/chat/completions`.
+3. Redeploy. The admin panel then shows the model in use, and `/api/state`
+   reports `llm.enabled: true`.
+
+What it changes: questions, statements and small talk are answered by the model,
+in the language of the comment, with the viewer's facts and the previous line in
+context. Every answer is still filtered (profanity, links, out-of-character
+text), and the built-in brain speaks whenever the model is slow, down or rejected.

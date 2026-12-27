@@ -20,14 +20,14 @@ that renders the same scene graph to PNG (`docs/renders/*.png`). Those previews
 ignore textures, shadows and tone mapping; they prove composition and silhouette,
 not final lighting.
 
-## 2. Automated test suite — 134 tests, all passing
+## 2. Automated test suite — 140 tests, all passing
 
 ```bash
 npm test
-# tests 134
-# pass 134
+# tests 140
+# pass 140
 # fail 0
-# duration_ms 10177
+# duration_ms 10672
 ```
 
 Raw output: [`docs/test-run.txt`](test-run.txt).
@@ -36,13 +36,13 @@ Raw output: [`docs/test-run.txt`](test-run.txt).
 | --- | --- | --- |
 | `tests/auth.test.js` | 3 | Open mode accepts anyone (no password); a configured token is required and compared exactly; `safeEqual` is length-safe and never throws |
 | `tests/moderation.test.js` | 9 | Links/scams/slurs/injection blocked; profanity shown but never repeated; sensitive topics deflected; usernames sanitised; speech text cleaned; avatar hosts restricted |
-| `tests/dialogue.test.js` | 9 | 15 real-world intents classified correctly; gift tiers and streak wording; 30 questions yield ≥ 8 distinct answers; no unresolved `{slots}`; Christmas countdown |
+| `tests/dialogue.test.js` | 12 | 15 real-world intents classified correctly; gift tiers and streak wording; 30 questions yield ≥ 8 distinct answers; no unresolved `{slots}`; Christmas countdown; no answer repeats the line before it; gift thanks stay varied; crowd lines in both languages |
 | `tests/game.test.js` | 25 | Event normalisation; blocked comments hidden; chat → one spoken line with audio; AI-off silence but working test button; gift streak merging; joins/follows/shares/subscribes/likes never spoken; likes aggregated without speech; quiet room stays quiet; emergency stop; stop during TTS; settings clamping; memory clear; TEST labelling; connector status; TikTok room totals; a Serbian comment is synthesized as Serbian while an English one stays English; one answer per comment window with the question winning; gibberish never spoken; an insult answered warmly without being repeated; the operator test comment heard immediately |
 | `tests/understanding.test.js` | 13 | Language/question/topic detection (English + Serbian), a 21-topic knowledge base, answers really about the subject, unknown questions quoting the question, echo of the viewer's own word, Serbian courtesy lines, legacy intent vocabulary; gibberish vs. quotable comments; insults classified as rudeness; ten Serbian questions landing on the right subject |
 | `tests/language.test.js` | 5 | A Serbian comment is recognised and answered entirely in Serbian (`lang: 'sr'`, Serbian-only wording); an English comment stays English; a gift is thanked in the language of the last comment; every reply carries a language; Serbian lines map to `sr-RS-NicholasNeural` while English keeps `en-GB-RyanNeural` |
 | `tests/tiktok.test.js` | 11 | Real payload mapping (chat/gift/member/social/follow/share/like/roomUser/streamEnd); profile-picture shapes; username parsing; connect → connected → disconnect; reconnect after a drop; friendly offline error; v2.6 session/signing options; invalid username never hits the network |
 | `tests/lipsync.test.js` | 6 | The 1 MB viseme model parses (16 kHz, 80 mels, 22 classes); detector emits ordered viseme events from synthetic audio; text timeline ordering and rate scaling; coarticulation weights bounded; Oculus → rig mapping |
-| `tests/llm.test.js` | 5 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies |
+| `tests/llm.test.js` | 8 | Local model off by default; OpenAI-compatible request/response handling; unsafe/AI-sounding output rejected; dead/hanging endpoint degrades to curated replies; provider presets; the model is told the language and the previous line; a statement is answered by the model in Serbian |
 | `tests/server.test.js` | 12 | Boots the real HTTP+WS server on an ephemeral port; `/health`, `/api/state`, public `/api/tts-status`; TTS audio served with a real body and Content-Length under `/tts/<hash>.mp3` and `/api/audio` (404 for junk); the one-tap voice test answers with a real line or an honest no, and can test the Serbian voice separately (`?lang=sr`); fingerprinted assets cached for a year while HTML always revalidates; unauthenticated admin rejection; login + settings + gesture; test dialogue/events/stop/clear; avatar SVG fallback and audio 404; admin WS auth, animation and speak frames; root route |
 | `tests/ui.test.js` | 12 | The `[hidden]` attribute beats class `display` rules; the fatal overlay ships hidden and has a working reload button; the error message distinguishes WebGL 1 from WebGL 2; no hidden element is styled with `display`; the stage exposes the operator panel and a sound test; the `?diag=1` sound self-test covers decode, media element, device voice and the server probe; the stage exposes a password-free TikTok connect sheet; the operator panel always offers a way back to Santa, and TEST uses the server voice; the call to action sits in the right corner and hides while a caption is on screen; join cards stay small |
 | `tests/music.test.js` | 10 | Bell frequencies follow equal temperament from C5; chords wrap the four-chord progression; the melody wraps and never repeats the same step; bell scheduling is ordered, gap-correct and bounded; the ambience stays inert until a gesture unlocks it; event cues are short, ascending, quiet and silent before the audio context exists |
@@ -100,9 +100,11 @@ Run these in order on a phone and a laptop. Each line is an observable result.
     green with the room.
 11. Join with a second account → a join card appears and Santa stays quiet (joins
     are never spoken).
-12. Comment a question in English → an English reply within 10 s (one comment per
-    window), name used correctly, no raw links or profanity repeated, and a
-    junk comment ("1234567890", "AAAAAAAA") produces no speech at all.
+12. Comment a question in English → an English reply within ~2 s, name used
+    correctly, no raw links or profanity repeated; a junk comment
+    ("1234567890", "AAAAAAAA") produces no speech at all, while "lol" gets a
+    laugh and a plain statement gets a reaction.
+12b. Ask the same question five times in a row → five different answers.
 12b. Comment "zdravo, kako si?" → a **Serbian** reply in Serbian; then "hello
     santa" → an English reply. The voice switches with the language (Serbian uses
     `sr-RS-NicholasNeural`; the device voice on Android is a Serbian RHVoice voice

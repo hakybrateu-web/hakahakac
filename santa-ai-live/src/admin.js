@@ -165,9 +165,10 @@ function renderState() {
       : tts.ready
         ? `Server voice paused after ${tts.failures} failure(s); the device voice is speaking now. It retries automatically.`
         : 'Server voice is unavailable on this host, so the device voice speaks (Android Chrome / iOS both have good English voices).';
+  // Two brains: the built-in one always runs, the model is the upgrade.
   const brainLine = llm.enabled
-    ? `Conversation: your local model “${llm.model}” answers unknown questions, filtered before it is spoken.`
-    : 'Conversation: built-in Santa brain (no paid API). Set LLM_ENABLED=1 to add a local model.';
+    ? `Conversation: ${llm.provider || 'model'} “${llm.model}” answers questions, statements and small talk; every line is filtered before it is spoken, and the built-in brain speaks whenever the model is slow.`
+    : 'Conversation: built-in Santa brain. For real conversational AI, set LLM_PROVIDER=groq (free key from console.groq.com) and LLM_API_KEY in the host environment, then redeploy — no paid API required.';
   $('ttsHint').textContent = `${voiceLine} ${brainLine}`;
   $('testPanel').hidden = !state.simulation;
 }

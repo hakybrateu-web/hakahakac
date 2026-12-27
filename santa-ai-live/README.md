@@ -77,15 +77,22 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Director** (`server/game.js`)
 - Server-authoritative queue: priority + pacing, so the browser can be slow without
   changing who is thanked.
-- **Comments arrive in windows, not one by one.** Every comment is shown in the
-  chat column, but Santa is presented with the room every 10 s
-  (`COMMENT_WINDOW_MS`): he answers **one** comment per window — a real question
-  about something he knows beats a plain "hi", the freshest comment wins ties,
-  and a viewer he just answered waits 22 s. A comment with nothing to answer is
-  never spoken, and a busy queue is never stacked.
+- **Comments are read like a host reads chat.** Santa answers within about a
+  second when the stage is quiet, and never faster than `COMMENT_GAP_MS` (1.5 s)
+  while chat is busy; he finishes a line before starting the next, and comments
+  older than 45 s are dropped instead of answered late. A real question about
+  something he knows wins the slot, the freshest comment breaks ties, and a
+  viewer he just answered waits 22 s.
+- **Statements get a reaction.** A real sentence that is not a question gets an
+  answer that reacts and asks for more; a laugh gets a laugh; an emoji gets a
+  warm line. Only filler (`ok`, `first`, `nice`), mash and number spam stay
+  silent. When six or more comments pile up, he answers the crowd itself, in the
+  language of the room.
 - **No gibberish.** Numbers, keyboard mash and username-plus-digits spam are
   shown in chat but never read back; insults get a warm comeback instead of being
   repeated; only readable questions are quoted in an honest "I do not know".
+- **No repetition.** 5-7 answer variants per subject in both languages, 10-15
+  lines per gift tier, and the picker never plays the same line twice in a row.
 - **Santa speaks only for comments and gifts** — nothing else, ever. Joins,
   follows, shares, subscribes and likes update the stage and the counters but are
   never spoken, and there are no idle or unprompted lines. A comment that has no
