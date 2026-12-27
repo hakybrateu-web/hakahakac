@@ -222,23 +222,31 @@ app.post('/api/admin/clear-memory', requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+function providerList() {
+  return providerNames().map((name) => ({
+    name,
+    label: LLM_PROVIDERS[name].label,
+    model: LLM_PROVIDERS[name].model,
+    needsKey: LLM_PROVIDERS[name].needsKey,
+    signup: LLM_PROVIDERS[name].signup,
+  }));
+}
+
 app.get('/api/admin/llm', requireAdmin, (req, res) => {
   res.json({
     ok: true,
     llm: llm.status(),
-    providers: providerNames().map((name) => ({
-      name,
-      label: LLM_PROVIDERS[name].label,
-      model: LLM_PROVIDERS[name].model,
-      needsKey: LLM_PROVIDERS[name].needsKey,
-      signup: LLM_PROVIDERS[name].signup,
-    })),
+    providers: providerList(),
     persistent: !/^(1|true|yes)$/i.test(String(process.env.RENDER || '')),
   });
 });
 
 app.post('/api/admin/llm', requireAdmin, (req, res) => {
   const body = req.body || {};
+  const touches = ['provider', 'apiKey', 'model', 'url', 'enabled', 'clearKey'].some((k) => body[k] !== undefined);
+  // A body-less POST (an old panel, a probe) only asks for the status: never
+  // rewrite the saved choice by accident.
+  if (!touches) return res.json({ ok: true, llm: llm.status(), providers: providerList() });
   const result = llm.configure({
     provider: body.provider,
     apiKey: body.apiKey,

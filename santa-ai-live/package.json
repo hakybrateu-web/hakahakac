@@ -1,6 +1,6 @@
 {
   "name": "santa-ai-live",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "type": "module",
   "description": "SANTA AI LIVE - interactive 3D TikTok LIVE game with a talking Santa host",

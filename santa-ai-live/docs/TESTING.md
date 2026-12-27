@@ -20,12 +20,12 @@ that renders the same scene graph to PNG (`docs/renders/*.png`). Those previews
 ignore textures, shadows and tone mapping; they prove composition and silhouette,
 not final lighting.
 
-## 2. Automated test suite — 142 tests, all passing
+## 2. Automated test suite — 143 tests, all passing
 
 ```bash
 npm test
-# tests 142
-# pass 142
+# tests 143
+# pass 143
 # fail 0
 # duration_ms 10672
 ```

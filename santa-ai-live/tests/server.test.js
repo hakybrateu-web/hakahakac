@@ -152,6 +152,12 @@ test('the conversation AI can be configured from the operator panel', async () =
   assert.equal(body.llm.hasKey, true);
   assert.doesNotMatch(JSON.stringify(body), /gsk_test_123456789/, 'the key is never echoed back');
 
+  const probe = await api('/api/admin/llm', { method: 'POST' });
+  const probeBody = await probe.json();
+  assert.equal(probeBody.ok, true);
+  assert.ok(Array.isArray(probeBody.providers) && probeBody.providers.length >= 4, 'a body-less POST answers like the GET, list included');
+  assert.equal(probeBody.llm.provider, 'groq', 'and changes nothing');
+
   const off = await api('/api/admin/llm', { method: 'POST', body: { enabled: false } });
   assert.equal((await off.json()).llm.enabled, false, 'the AI can be turned off again');
 
