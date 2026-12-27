@@ -108,12 +108,12 @@ test('the one-tap voice test endpoint reports a real line or an honest no', asyn
   }
 });
 
-test('the voice test can check the Serbian voice separately', async () => {
+test('the voice test always uses the one Santa voice', async () => {
   const res = await api('/api/voice-test?lang=sr');
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.lang, 'sr', 'the endpoint must say which language it tested');
+  assert.equal(body.lang, 'en', 'there is no second language any more');
   assert.equal(typeof body.voice, 'boolean');
   if (body.voice) assert.match(body.url, /^\/tts\/[a-f0-9]{20}\.mp3$/);
   else assert.ok(body.tts, 'a no must still explain the engine state');

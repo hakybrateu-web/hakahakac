@@ -146,28 +146,21 @@ test('gift thanks keep changing instead of cycling the same two lines', () => {
   assert.ok(seen.size >= 8, `only ${seen.size} distinct gift lines in 10 gifts`);
 });
 
-test('a flooded chat gets a line about the room, in its language', () => {
+test('a flooded chat gets a line about the room, in English', () => {
   const d = engine();
-  const en = d.crowdLine('en');
-  const sr = d.crowdLine('sr');
-  assert.match(en.text, /chat|workshop|sleigh|beard/i);
-  assert.equal(en.lang, 'en');
-  assert.equal(sr.lang, 'sr');
-  assert.match(sr.text, /chat|radionici|sanki|brada/i);
+  const line = d.crowdLine();
+  assert.match(line.text, /chat|workshop|sleigh|beard/i);
+  assert.equal(line.lang, 'en');
 });
 
 test('no hand-written pool hides an empty slot', async () => {
   const { TOPICS } = await import('../server/understanding.js');
   const L = await import('../server/lines.js');
   const dialogueMod = await import('../server/dialogue.js');
-  const sr = await import('../server/serbian.js');
   const pools = [];
   for (const topic of TOPICS) pools.push([`topic ${topic.id}`, topic.answers]);
   for (const [name, value] of Object.entries(L)) {
     if (Array.isArray(value)) pools.push([`lines.${name}`, value]);
-  }
-  for (const [name, value] of Object.entries(sr)) {
-    if (Array.isArray(value)) pools.push([`serbian.${name}`, value]);
   }
   for (const [name, value] of Object.entries(dialogueMod)) {
     if (Array.isArray(value)) pools.push([`dialogue.${name}`, value]);

@@ -33,9 +33,7 @@ Hard rules:
 - No emoji, hashtags, stage directions or quotation marks.
 
 Language:
-- English comment: answer in English.
-- Serbian comment: answer in Serbian, Latin script, the way people speak it.
-- Any other language: answer in English.`;
+- Always answer in English, whatever language the comment is written in.`;
 
 export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = null } = {}) {
   let cfg = { ...(config.llm || {}) };
@@ -153,7 +151,7 @@ export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = nul
           role: 'system',
           content: `Viewer facts: ${JSON.stringify({
             name,
-            language: lang === 'sr' ? 'Serbian (Latin script)' : 'English',
+            language: 'English',
             likes: memory.likes || 0,
             gifts: memory.gifts || 0,
             returning: !!memory.returning,

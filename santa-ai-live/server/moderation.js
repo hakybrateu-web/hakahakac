@@ -120,23 +120,20 @@ export function speakable(raw, maxChars = 230, { lang = 'en' } = {}) {
     .replace(/[?]{2,}/g, '?')
     .replace(/\s+/g, ' ')
     .trim();
-  // SMS shorthand is English-only. Applied to Serbian it corrupts real words:
-  // /\bu\b/ turns "Uđi" into "youđi" and "ću" into "ćyou".
-  if (lang !== 'sr') {
-    t = t
-      .replace(/\b(?:omg|omfg)\b/gi, 'oh my goodness')
-      .replace(/\bbro\b/gi, 'friend')
-      .replace(/\bu\b/gi, 'you')
-      .replace(/\bpls\b/gi, 'please')
-      .replace(/\bplz\b/gi, 'please')
-      .replace(/\bthx\b/gi, 'thanks')
-      .replace(/\bty\b/gi, 'thank you')
-      .replace(/\bimo\b/gi, 'in my opinion')
-      .replace(/\bidk\b/gi, 'I am not sure')
-      .replace(/\bbrb\b/gi, 'be right back')
-      .replace(/\bgg\b/gi, 'good game')
-      .replace(/\bdm\b/gi, 'direct message');
-  }
+  // SMS shorthand expansion ("u" -> "you", "pls" -> "please").
+  t = t
+    .replace(/\b(?:omg|omfg)\b/gi, 'oh my goodness')
+    .replace(/\bbro\b/gi, 'friend')
+    .replace(/\bu\b/gi, 'you')
+    .replace(/\bpls\b/gi, 'please')
+    .replace(/\bplz\b/gi, 'please')
+    .replace(/\bthx\b/gi, 'thanks')
+    .replace(/\bty\b/gi, 'thank you')
+    .replace(/\bimo\b/gi, 'in my opinion')
+    .replace(/\bidk\b/gi, 'I am not sure')
+    .replace(/\bbrb\b/gi, 'be right back')
+    .replace(/\bgg\b/gi, 'good game')
+    .replace(/\bdm\b/gi, 'direct message');
   // TTS reads "..." badly; use a comma for a pause.
   t = t.replace(/\.{3,}/g, ', ');
   if (t.length > maxChars) {

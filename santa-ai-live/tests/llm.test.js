@@ -30,19 +30,20 @@ test('an OpenAI-compatible local answer is cleaned before Santa says it', async 
   assert.ok(llm.status().lastOk);
 });
 
-test('the model is told the language and the last line, so it does not repeat itself', async () => {
+test('the model is told to speak English and hears the last line, so it does not repeat itself', async () => {
   let seen = null;
   const fetchImpl = async (url, opts) => {
     seen = JSON.parse(opts.body);
-    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Zdravo, Ana! Kako ide veče?' } }] }) };
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Evening, Ana! How is the fire treating you?' } }] }) };
   };
   const llm = createLlm({ config: cfg({ llm: { enabled: true } }), fetchImpl });
-  const answer = await llm.reply({ text: 'zdravo', name: 'Ana', lang: 'sr', lastLine: 'Ho ho ho, stigao je poklon.' });
-  assert.equal(answer, 'Zdravo, Ana! Kako ide veče?');
+  const answer = await llm.reply({ text: 'zdravo', name: 'Ana', lastLine: 'Ho ho ho, here is your present.' });
+  assert.equal(answer, 'Evening, Ana! How is the fire treating you?');
   const system = seen.messages.map((m) => m.content).join('\n');
-  assert.match(system, /Serbian \(Latin script\)/, 'the model is told to answer in Serbian');
+  assert.match(system, /Always answer in English/i, 'the model is told the one language that exists');
+  assert.doesNotMatch(system, /Serbian/i, 'no Serbian instruction is left in the prompt');
   assert.ok(
-    seen.messages.some((m) => m.role === 'assistant' && /poklon/.test(m.content)),
+    seen.messages.some((m) => m.role === 'assistant' && /present/.test(m.content)),
     'the previous line is in the context so the model can avoid repeating it',
   );
 });
@@ -95,7 +96,7 @@ test('a retired model id is replaced automatically, without the operator knowing
       saved = next;
     },
   });
-  const answer = await llm.reply({ text: 'cao santa', name: 'Ana', lang: 'sr' });
+  const answer = await llm.reply({ text: 'cao santa', name: 'Ana' });
   assert.equal(answer, 'Ho ho ho, zdravo, prijatelju!', 'the retry with the live model is spoken');
   assert.equal(llm.status().model, 'openai/gpt-oss-120b', 'the model is switched');
   assert.equal(saved?.model, 'openai/gpt-oss-120b', 'and the switch is saved');
@@ -192,7 +193,7 @@ test('with a local model attached, unknown questions use it and fall back safely
   second.game.stop();
 });
 
-test('with a model attached, a statement is answered by the model in Serbian', async () => {
+test('with a model attached, a statement is answered by the model in English', async () => {
   const sent = [];
   const cfg2 = {
     ...baseConfig,
@@ -217,7 +218,7 @@ test('with a model attached, a statement is answered by the model in Serbian', a
       status: () => ({ enabled: true }),
       reply: async (args) => {
         calls.push(args);
-        return 'Ho ho, Ana, dugovi su ozbiljna stvar. Ko duguje kome?';
+        return 'Ho ho, Ana, debts are a serious matter. Who owes whom?';
       },
     },
     broadcast: (m) => sent.push(m),
@@ -226,8 +227,8 @@ test('with a model attached, a statement is answered by the model in Serbian', a
   await new Promise((r) => setTimeout(r, 320));
   const said = sent.filter((m) => m.t === 'speak').map((m) => m.data);
   assert.equal(said.length, 1, 'a statement is not left unanswered when a model is attached');
-  assert.match(said[0].text, /dugovi/);
-  assert.equal(said[0].lang, 'sr', 'the Serbian reply keeps the Serbian voice');
-  assert.equal(calls[0].lang, 'sr', 'the model is told which language to answer in');
+  assert.match(said[0].text, /debts/);
+  assert.equal(said[0].lang, 'en', 'the show speaks English only');
+  assert.equal(calls[0].lang, 'en', 'the model is told the one language');
   game.stop();
 });

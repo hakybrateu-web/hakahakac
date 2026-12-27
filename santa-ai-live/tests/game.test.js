@@ -93,15 +93,15 @@ test('a real chat question becomes one spoken line with audio and a caption', as
   game.stop();
 });
 
-test('a Serbian comment is spoken by the Serbian voice, an English one is not', async () => {
+test('a comment in another language is still answered in English', async () => {
   const { game, sent, tts } = makeGame();
-  game.ingest(chat('u3', 'Ana', 'zdravo santa'));
+  game.ingest(chat('u3', 'Ana', 'zdravo santa, kako si?'));
   await wait(150);
   const said = speaks(sent);
-  assert.equal(said.length, 1, 'the Serbian comment gets exactly one answer');
-  assert.equal(said[0].lang, 'sr', 'the stage must know the line is Serbian');
-  assert.match(said[0].text, /[čćšđž]|Zdravo|zdravo/i, 'the answer itself is Serbian');
-  assert.equal(tts.spoken[0].lang, 'sr');
+  assert.equal(said.length, 1, 'the comment gets exactly one answer');
+  assert.equal(said[0].lang, 'en', 'the show speaks one language only');
+  assert.doesNotMatch(said[0].text, /[čćšđž]/i, 'no half-translated Serbian leaks into the line');
+  assert.equal(tts.spoken[0].lang, 'en');
   game.stop();
 });
 
@@ -153,12 +153,13 @@ test('gibberish is never spoken, even though it is shown in chat', async () => {
 
 test('an insult gets a warm comeback instead of being repeated', async () => {
   const { game, sent } = makeGame();
-  game.ingest(chat('u28', 'maki', 'BLED SI KO KAČKAVALJ'));
+  game.ingest(chat('u28', 'maki', 'you are stupid and boring'));
   await wait(160);
   const said = speaks(sent);
   assert.equal(said.length, 1);
-  assert.doesNotMatch(said[0].text, /KAČKAVALJ|BLED/i, 'Santa never repeats the insult');
-  assert.match(said[0].text, /toplo|veselo|irvasi|polako|osećanja/i);
+  assert.doesNotMatch(said[0].text, /stupid|boring/i, 'Santa never repeats the insult');
+  assert.equal(said[0].lang, 'en', 'the comeback is in English');
+  assert.doesNotMatch(said[0].text, /[čćšđž]/i, 'no Serbian leaks through');
   game.stop();
 });
 

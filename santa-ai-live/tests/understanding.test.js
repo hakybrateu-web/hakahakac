@@ -26,14 +26,10 @@ test('a comment is read for language, question shape, topic and keyword', () => 
   assert.deepEqual(reindeer.topics, ['reindeer']);
   assert.equal(reindeer.keyword, 'feed');
 
-  const serbian = analyzeComment('koliko imaš godina?');
-  assert.equal(serbian.lang, 'sr');
-  assert.equal(serbian.questionType, 'howmany');
-  assert.deepEqual(serbian.topics, ['age']);
-
-  assert.equal(analyzeComment('zdravo').social, 'greet');
-  assert.equal(analyzeComment('hvala puno').social, 'thanks');
-  assert.equal(analyzeComment('hvala puno').lang, 'sr');
+  // One language only: every comment is analysed and answered in English, even
+  // when the viewer writes in another language.
+  assert.equal(analyzeComment('koliko imaš godina?').lang, 'en');
+  assert.equal(analyzeComment('zdravo').lang, 'en');
   assert.equal(analyzeComment('❤️❤️').kind, 'emoji');
   assert.equal(analyzeComment('ok').kind, 'statement');
   assert.equal(detectLanguage('hello there'), 'en');
@@ -87,11 +83,14 @@ test('the viewer\'s own word is echoed when it is specific', () => {
   assert.ok(answers.every((t) => /pizza|cookie|cocoa|gingerbread|cake|carrot|table/i.test(t)));
 });
 
-test('Serbian comments are answered in Serbian first, then English', () => {
+test('Serbian is gone: other languages get an English answer', () => {
   const d = engine();
-  assert.match(d.forChat(viewer, 'zdravo', {}).text, /Zdravo|Dobar dan|Srećan Božić/);
-  assert.match(d.forChat(viewer, 'hvala', {}).text, /Nema na čemu/);
-  assert.match(d.forChat(viewer, 'volim te', {}).text, /volim|Volim/);
+  for (const text of ['zdravo', 'hvala', 'volim te', 'cao santa']) {
+    const line = d.forChat(viewer, text, {});
+    assert.ok(line, `"${text}" still gets an answer`);
+    assert.equal(line.lang, 'en', `"${text}" is answered in English`);
+    assert.doesNotMatch(line.text, /[čćšđž]/i, `"${text}" must not come back in Serbian`);
+  }
 });
 
 test('gibberish is recognised as gibberish, and insults as rudeness', () => {
@@ -99,29 +98,21 @@ test('gibberish is recognised as gibberish, and insults as rudeness', () => {
     assert.equal(analyzeComment(junk).meaningful, false, `"${junk}" is noise`);
     assert.equal(analyzeComment(junk).quotable, false, `"${junk}" must never be quoted back`);
   }
-  for (const insult of ['BLED SI KO KAČKAVALJ', 'glup si', 'sram te bilo', 'mrs u pm']) {
+  for (const insult of ['you are stupid', 'shut up', 'i hate you']) {
     assert.equal(analyzeComment(insult).social, 'rude', `"${insult}" is rudeness, not a question`);
   }
   assert.equal(analyzeComment('koji je glavni grad Perua?').quotable, true, 'a real question is quotable');
 });
 
-test('Serbian questions about Santa land on the right subject', () => {
-  const cases = {
-    'odakle si': 'workshop',
-    'jel stvaran': 'santa_real',
-    'ko si ti': 'name',
-    'imas li zenu': 'mrs_claus',
-    'jel imas bracu': 'family',
-    'kako letis': 'sleigh',
-    'jel ides u skolu': 'school',
-    'sta radis': 'smalltalk',
-    'jesi li umoran': 'sleep',
-    'sta si mi doneo': 'gift',
-  };
-  for (const [text, expected] of Object.entries(cases)) {
-    const a = analyzeComment(text);
-    assert.equal(a.lang, 'sr', `"${text}" must be Serbian`);
-    assert.ok(a.topics[0] === expected || a.social === expected, `"${text}" → ${a.topics[0] || a.social}, expected ${expected}`);
+test('a comment in another language is answered politely, in English', () => {
+  const d = engine();
+  for (const text of ['odakle si', 'koliko imaš godina?', 'jesi li umoran', 'ko si ti']) {
+    const line = d.forChat(viewer, text, {});
+    assert.ok(line, `"${text}" still gets an answer`);
+    assert.equal(line.lang, 'en', 'one language only');
+    // He may quote the viewer's own words back (that is reading the letter), but
+    // the reaction itself is always English.
+    assert.match(line.text, /the|you|your|I |Christmas|Santa|warm|present|chat|nice/i, 'the reaction is English');
   }
 });
 
@@ -137,9 +128,9 @@ test('smalltalk and self-introductions get a personal answer', () => {
   assert.match(d.forChat(viewer, 'how are you?', {}).text, /warm|well|cocoa|Old|gingerbread/i);
   assert.match(d.forChat(viewer, 'my name is Marko', {}).text, /Marko/);
   assert.match(d.forChat(viewer, 'i am 9 years old', {}).text, /nine/i);
-  const sr = d.forChat(viewer, 'imam 9 godina', {});
-  assert.equal(sr.lang, 'sr', 'a Serbian comment is answered in Serbian');
-  assert.match(sr.text, /devet/i, 'the age is spoken in Serbian, not "nine"');
+  const other = d.forChat(viewer, 'imam 9 godina', {});
+  assert.equal(other.lang, 'en', 'another language is answered in English');
+  assert.match(other.text, /nine/i, 'the age is spoken in English');
 });
 
 test('a pet question is answered about the animals, not deflected', () => {

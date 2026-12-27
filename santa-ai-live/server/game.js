@@ -526,8 +526,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         const { intent } = classify(verdict.text);
         noteMemory(viewer, intent);
         const line = dialogue.forChat(viewer, verdict.text, verdict);
-        // Remember the language of the last comment: gift thank-yous answer in it.
-        if (line?.lang) viewer.memory.lang = line.lang;
         if (line) {
           commentBuffer.push({
             viewer,
@@ -607,9 +605,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     // A flood of comments gets one line about the room itself, so Santa never
     // looks like he is answering into a void.
     if (config.crowdLines === true && !force && commentBuffer.length >= 6 && now - lastCrowdAt > 120000) {
-      const langs = commentBuffer.slice(-6).map((entry) => entry.line.lang);
-      const lang = langs.filter((l) => l === 'sr').length >= 3 ? 'sr' : 'en';
-      const crowd = dialogue.crowdLine(lang);
+      const crowd = dialogue.crowdLine();
       if (crowd?.text) {
         lastCrowdAt = now;
         lastCommentReplyAt = now;
@@ -629,7 +625,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     // lands before the answer, and the answer is marked as its follow-up so the
     // chat cooldown cannot put a pause between "reads it" and "answers it".
     const sender = viewer.displayName || viewer.nickname || 'a viewer';
-    const lang = line.lang === 'sr' ? 'sr' : 'en';
+    const lang = 'en';
     const letter = {
       id: 'L' + ++letterSeq,
       from: sender,
@@ -658,7 +654,6 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       !entry.noRepeat;
     if (askModel) {
       const myEpoch = epoch;
-      const lang = line.lang === 'sr' ? 'sr' : 'en';
       llm
         .reply({
           text,
