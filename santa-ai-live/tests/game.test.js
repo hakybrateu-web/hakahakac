@@ -402,3 +402,51 @@ test('chat filler does not wake Santa up, but a heart or a laugh does', async ()
   assert.equal(speaks(sent).length, 1, 'a heart keeps the room warm');
   game.stop();
 });
+
+test('a room that keeps sending gifts still gets its comments answered', async () => {
+  // The live bug: gift lines outrank comments, so a busy gifting room heard only
+  // thank-yous. After one gift line, a waiting comment must go next.
+  const { game, sent } = makeGame();
+  const drain = async (lines, ms = 5000) => {
+    const started = Date.now();
+    let ended = 0;
+    while (Date.now() - started < ms) {
+      const said = speaks(sent);
+      while (ended < said.length) {
+        game.endSpeech(said[ended].id);
+        ended++;
+      }
+      if (said.length >= lines) return said;
+      await wait(20);
+    }
+    return speaks(sent);
+  };
+
+  for (let i = 0; i < 8; i++) {
+    game.ingest({ type: 'gift', user: { uniqueId: 'g' + i, nickname: 'Giver' + i }, giftName: 'Rose', count: 1, coins: 1 });
+  }
+  await wait(80);
+  game.ingest({ type: 'chat', user: { uniqueId: 'talker', nickname: 'Talker' }, text: 'santa, are you there?' });
+  game.ingest({ type: 'chat', user: { uniqueId: 'talker2', nickname: 'Mila' }, text: 'i love you santa' });
+
+  const said = await drain(4);
+  assert.ok(said.length >= 2, `lines were spoken: ${JSON.stringify(said.map((x) => x.kind))}`);
+  assert.ok(
+    said.slice(0, 4).some((line) => line.kind === 'chat'),
+    `a comment is answered among the first lines, got: ${JSON.stringify(said.slice(0, 4).map((x) => x.kind))}`,
+  );
+  game.stop();
+});
+
+test('a two-letter hello is a greeting, not noise', async () => {
+  const { game, sent } = makeGame();
+  game.ingest({ type: 'chat', user: { uniqueId: 'hi', nickname: 'Hi' }, text: 'hi' });
+  await waitFor(() => speaks(sent).length >= 1);
+  assert.equal(speaks(sent).length, 1, '"hi" is answered');
+  game.endSpeech(speaks(sent)[0].id);
+  // Filler stays silent.
+  game.ingest({ type: 'chat', user: { uniqueId: 'gg', nickname: 'Gg' }, text: 'gg' });
+  await wait(150);
+  assert.equal(speaks(sent).length, 1, '"gg" is still not worth a line');
+  game.stop();
+});

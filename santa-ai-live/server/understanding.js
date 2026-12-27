@@ -126,9 +126,9 @@ export const TOPICS = [
     answers: [
       'Seventeen hundred and something. I stopped counting when the calendars started arguing.',
       'Older than the Christmas tree tradition and slightly older than my boots.',
-      'Old enough to remember when candy canes were walking sticks.',,
+      'Old enough to remember when candy canes were walking sticks.',
       'Old enough not to ask what the internet is, young enough to sing in the sleigh.',
-      'Years do not count when somebody is laughing by the fire.'
+      'I stopped counting the years; laughing by the fire keeps me old and young at once.'
     ],
     askBack: ['How old are you this year?'],
   },
@@ -428,7 +428,7 @@ export function isMeaningful(raw) {
   const letters = (text.match(/\p{L}/gu) || []).length;
   const digits = (text.match(/\d/g) || []).length;
   const words = text.split(/\s+/).filter(Boolean);
-  if (letters < 3) return false;
+  if (letters < 2) return false; // "hi", "yo" are greetings, not noise
   if (digits > 3) return false; // usernames, phone numbers, "2 1 8 1 9"
   if (digits > letters) return false;
   if (words.length >= 3 && digits / (letters + digits) > 0.35) return false;

@@ -91,6 +91,9 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   };
   const stats = { likes: 0, gifts: 0, coins: 0, comments: 0, follows: 0, shares: 0, joins: 0, spoken: 0, viewersSeen: 0 };
   let speaking = null; // { id, text, viewerId, until }
+  // Last few spoken kinds: a room that keeps sending gifts used to drown out
+  // every comment, because gift lines outrank them in the queue.
+  const recentKinds = [];
   let lastSpeechEnd = 0;
   let lastChatReply = 0;
   // Comments are collected here and presented to Santa in windows, so he reads
@@ -253,7 +256,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (now - lastSpeechEnd < config.replyCooldownMs) return;
 
     // Pick the best item that is still allowed by its cooldown.
-    let chosen = null;
+    const allowedIndex = [];
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
       if (!settings.aiEnabled && item.kind !== 'test') continue;
@@ -262,11 +265,22 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         const cooldown = cooldowns.get(item.viewer?.uniqueId) || 0;
         if (now - cooldown < config.perViewerChatCooldownMs) continue;
       }
-      chosen = item;
-      queue.splice(i, 1);
-      break;
+      allowedIndex.push(i);
     }
-    if (!chosen) return;
+    if (!allowedIndex.length) return;
+
+    // Fairness: after a gift, a waiting comment goes next. Gifts keep their
+    // priority whenever no comment is ready, and a big gift (100+ coins or a
+    // streak) may still jump a plain comment.
+    let giftRun = 0;
+    for (let i = recentKinds.length - 1; i >= 0 && recentKinds[i] === 'gift'; i--) giftRun++;
+    const chatIndex = allowedIndex.find((i) => queue[i].kind === 'chat');
+    const topIndex = allowedIndex[0];
+    let pickIndex = topIndex;
+    if (chatIndex !== undefined && giftRun >= 1 && (queue[topIndex].priority || 0) < 94) pickIndex = chatIndex;
+
+    const chosen = queue[pickIndex];
+    queue.splice(pickIndex, 1);
     if (chosen.kind === 'chat') {
       lastChatReply = now;
       if (chosen.viewer?.uniqueId) cooldowns.set(chosen.viewer.uniqueId, now);
@@ -296,6 +310,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         : audioUrl.replace(/^\/tts\//, '/api/audio?id=').replace(/\.mp3$/, '')
       : null;
     speaking = { id, text: chosen.text, viewerId: chosen.viewer?.uniqueId || null, until: Date.now() + durationMs + 6000 };
+    recentKinds.push(chosen.kind || 'chat');
+    while (recentKinds.length > 4) recentKinds.shift();
     lastSpokenText = chosen.text;
     stats.spoken++;
     broadcast({
@@ -568,7 +584,9 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   function presentComments({ force = false } = {}) {
     if (!settings.aiEnabled || !commentBuffer.length) return;
     if (queue.some((q) => q.kind === 'chat')) return; // one comment line at a time
-    if (speaking && !force) return;
+    // A comment may be queued while Santa is still talking: speakNext decides the
+    // order, and that is where a waiting comment beats the next gift line. Gating
+    // this on silence is what let a gifting room starve the chat.
     const now = Date.now();
     // A burst of comments gets a moment to arrive, so Santa answers one of them
     // instead of the first one that happened to land.

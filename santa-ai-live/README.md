@@ -123,6 +123,8 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   greetings, jokes, songs, wishes, reindeer, workshop, age, the Nice List, food,
   weather, thanks, goodbyes and honest deflections for questions Santa cannot know.
 - No repetition within a session; no paid API, no API key, no trial.
+- Gift lines never take over the show: after a thank-you a waiting comment is
+  answered next, so a room that gifts constantly still gets its chat read.
 - Optional real model for open conversation — Groq / OpenRouter / Google AI Studio
   free tiers or a local Ollama — **switched on from the operator panel**: pick a
   provider, paste the key, save. Off by default, every answer filtered, and the

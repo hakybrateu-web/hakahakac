@@ -192,7 +192,9 @@ want open-ended conversation, plug in a model — the show still runs if it dies
 No redeploy, no host dashboard, works on a phone.
 
 1. Make a **free** API key (no card needed at the time of writing):
-   - Groq — https://console.groq.com/keys ← recommended, fastest
+   - Groq — https://console.groq.com/keys ← recommended, fastest. The preset uses
+     `openai/gpt-oss-120b`; if Groq retires it, the server notices the 404, asks
+     the provider what it still serves, switches and retries by itself.
    - OpenRouter — https://openrouter.ai/keys (pick a `:free` model)
    - Google AI Studio — https://aistudio.google.com/apikey
 2. Open `https://<your-app>/admin` (on Render: `https://hakahakac.onrender.com/admin`).

@@ -40,6 +40,8 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
   const RECENT_MAX = 90;
 
   function pick(pool, vars = {}, { span = 12 } = {}) {
+    // A stray hole in a hand-written array (",,") must never become a spoken line.
+    if (Array.isArray(pool)) pool = pool.filter((line) => typeof line === 'string' && line.trim());
     if (!pool || !pool.length) return '';
     const fresh = pool.filter((line) => !recentSet.has(line));
     // When a pool is used up, reuse it - but never the line that just played.
