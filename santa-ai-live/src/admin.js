@@ -42,9 +42,11 @@ async function loadLlm() {
     }
     if (llm.provider) select.value = llm.provider;
     if (llm.model && $('llmModel') && !$('llmModel').value) $('llmModel').placeholder = `${llm.model}`;
-    const state = llm.enabled
+    let state = llm.enabled
       ? `AI is on: ${llm.provider} · ${llm.model} · key ${llm.keyHint || 'set'}. Every answer is filtered before it is spoken.`
       : 'Built-in Santa brain is answering. Pick a provider, paste a free key and press Save.';
+    // Say why it failed, in full: a retired model id used to be invisible here.
+    if (llm.lastError) state += ` Last error from the provider: ${llm.lastError}. Press Test the AI to try again.`;
     const persistence = data.persistent === false ? ' Note: this host has an ephemeral disk, so a redeploy forgets the key — paste it again after a deploy.' : '';
     hint.textContent = state + persistence;
   } catch (err) {
@@ -378,7 +380,8 @@ $('llmTestBtn')?.addEventListener('click', async () => {
   out.textContent = 'Asking the AI…';
   try {
     const data = await api('/api/admin/llm/test', { token, body: {} });
-    out.textContent = data.ok ? `AI says: “${data.answer}”` : `The AI did not answer: ${data.error}`;
+    const model = data.llm?.model ? ` (${data.llm.model})` : '';
+    out.textContent = data.ok ? `AI says${model}: “${data.answer}”` : `The AI did not answer: ${data.error}`;
   } catch (err) {
     out.textContent = `The AI did not answer: ${err.message}`;
   }

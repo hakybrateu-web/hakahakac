@@ -55,6 +55,67 @@ test('a hosted free provider is selected by name', async () => {
   for (const provider of ['groq', 'openrouter', 'google', 'ollama']) {
     assert.match(src, new RegExp(provider + ':\\s*\\{'), `${provider} must have a preset`);
   }
+  // Groq shut llama-3.3-70b-versatile down on 2026-08-16; its preset must point
+  // at a model that still answers, and it must carry fallbacks.
+  const { LLM_PROVIDERS } = await import('../server/llm-providers.js');
+  assert.notEqual(LLM_PROVIDERS.groq.model, 'llama-3.3-70b-versatile');
+  assert.ok(LLM_PROVIDERS.groq.fallbacks.length >= 2, 'Groq needs fallback ids');
+  for (const [name, preset] of Object.entries(LLM_PROVIDERS)) {
+    if (name !== 'custom') assert.ok(preset.url, `${name} needs a URL`);
+    if (preset.needsKey && name !== 'custom') assert.ok(preset.signup, `${name} should say where the free key comes from`);
+  }
+});
+
+test('a retired model id is replaced automatically, without the operator knowing its name', async () => {
+  const seen = [];
+  const fetchImpl = async (url, opts = {}) => {
+    seen.push(url);
+    if (url.endsWith('/models')) {
+      return { ok: true, json: async () => ({ data: [{ id: 'openai/gpt-oss-120b' }, { id: 'whisper-large-v3' }] }) };
+    }
+    const body = JSON.parse(opts.body);
+    if (body.model !== 'openai/gpt-oss-120b') {
+      return { ok: false, status: 404, text: async () => '{"error":{"message":"model_not_found"}}' };
+    }
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Ho ho ho, zdravo, prijatelju!' } }] }) };
+  };
+  let saved = null;
+  const llm = createLlm({
+    config: cfg({
+      llm: {
+        enabled: true,
+        provider: 'groq',
+        url: 'https://api.groq.com/openai/v1/chat/completions',
+        model: 'llama-3.3-70b-versatile',
+        apiKey: 'gsk_test',
+      },
+    }),
+    fetchImpl,
+    onChange: (next) => {
+      saved = next;
+    },
+  });
+  const answer = await llm.reply({ text: 'cao santa', name: 'Ana', lang: 'sr' });
+  assert.equal(answer, 'Ho ho ho, zdravo, prijatelju!', 'the retry with the live model is spoken');
+  assert.equal(llm.status().model, 'openai/gpt-oss-120b', 'the model is switched');
+  assert.equal(saved?.model, 'openai/gpt-oss-120b', 'and the switch is saved');
+  assert.ok(seen.some((u) => u.endsWith('/models')), 'the provider is asked what it serves');
+  assert.equal(llm.status().lastError, null, 'the failure is cleared');
+});
+
+test('a model that reasons gets room for its thoughts', async () => {
+  const bodies = [];
+  const fetchImpl = async (url, opts) => {
+    bodies.push(JSON.parse(opts.body));
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Ho ho ho, evo mene!' } }] }) };
+  };
+  const llm = createLlm({
+    config: cfg({ llm: { enabled: true, provider: 'groq', url: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', apiKey: 'k' } }),
+    fetchImpl,
+  });
+  assert.ok(await llm.reply({ text: 'cao' }));
+  assert.ok(bodies[0].max_tokens >= 600, 'reasoning tokens count against max_tokens');
+  assert.equal(bodies[0].reasoning_effort, 'low', 'and thinking is kept short for a live show');
 });
 
 test('unsafe or out-of-character model output is discarded, not spoken', async () => {

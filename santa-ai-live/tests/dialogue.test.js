@@ -155,3 +155,28 @@ test('a flooded chat gets a line about the room, in its language', () => {
   assert.equal(sr.lang, 'sr');
   assert.match(sr.text, /chat|radionici|sanki|brada/i);
 });
+
+test('no hand-written pool hides an empty slot', async () => {
+  const { TOPICS } = await import('../server/understanding.js');
+  const L = await import('../server/lines.js');
+  const dialogueMod = await import('../server/dialogue.js');
+  const sr = await import('../server/serbian.js');
+  const pools = [];
+  for (const topic of TOPICS) pools.push([`topic ${topic.id}`, topic.answers]);
+  for (const [name, value] of Object.entries(L)) {
+    if (Array.isArray(value)) pools.push([`lines.${name}`, value]);
+  }
+  for (const [name, value] of Object.entries(sr)) {
+    if (Array.isArray(value)) pools.push([`serbian.${name}`, value]);
+  }
+  for (const [name, value] of Object.entries(dialogueMod)) {
+    if (Array.isArray(value)) pools.push([`dialogue.${name}`, value]);
+  }
+  assert.ok(pools.length > 20, 'the pools were found');
+  for (const [name, pool] of pools) {
+    pool.forEach((line, i) => {
+      assert.equal(typeof line, 'string', `${name}[${i}] is a real string, not a hole in the array`);
+      assert.ok(line.trim().length > 0, `${name}[${i}] is not empty`);
+    });
+  }
+});

@@ -133,14 +133,20 @@ export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = nul
   }
 
   /** Ask the model for one in-character line. Resolves to null on any problem. */
-  async function reply({ text, name = 'friend', memory = {}, lang = 'en', lastLine = '' } = {}) {
+  // Groq's current default (openai/gpt-oss-120b) and Qwen 3 "think" before they
+  // answer; thinking spends completion tokens, so a small budget returns an empty
+  // message. Keep the budget generous and ask for light reasoning.
+  const THINKING = /gpt-oss|qwen3|^o[134]/i;
+
+  async function reply({ text, name = 'friend', memory = {}, lang = 'en', lastLine = '' } = {}, attempt = 0) {
     if (!enabled) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), cfg.timeoutMs || 6000);
     const body = {
       model: cfg.model,
       temperature: 0.85,
-      max_tokens: 110,
+      max_tokens: THINKING.test(cfg.model || '') ? 600 : 220,
+      ...(THINKING.test(cfg.model || '') ? { reasoning_effort: 'low' } : {}),
       messages: [
         { role: 'system', content: PERSONA.replaceAll('{name}', name) },
         {
@@ -168,7 +174,10 @@ export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = nul
         },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) {
+        const detail = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+        throw new Error(`HTTP ${res.status}${detail ? ' ' + detail.replace(/\s+/g, ' ').slice(0, 160) : ''}`);
+      }
       const data = await res.json();
       const raw = data?.choices?.[0]?.message?.content ?? data?.response ?? '';
       const answer = cleanAnswer(raw);
@@ -180,13 +189,66 @@ export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = nul
     } catch (err) {
       failures++;
       lastError = String(err && err.message);
+      // Providers retire model ids without warning (Groq did, 2026-08-16), and the
+      // answer is a 404. Ask the provider what it serves, switch once, try again.
+      if (attempt === 0 && /HTTP 40[04]/.test(lastError)) {
+        const fixed = await healModel();
+        if (fixed) {
+          clearTimeout(timer);
+          return reply({ text, name, memory, lang, lastLine }, attempt + 1);
+        }
+      }
       // No retry storm: the curated library answers this line instead.
-      logger.warn('llm', 'local model unavailable, using the built-in replies', { error: lastError });
+      logger.warn('llm', 'model unavailable, using the built-in replies', { error: lastError });
       return null;
     } finally {
       clearTimeout(timer);
     }
   }
 
-  return { get enabled() { return enabled; }, reply, status, configure, cleanAnswer, publicConfig };
+  function modelsUrl(url) {
+    return String(url || '').replace(/\/chat\/completions\/?$/, '/models');
+  }
+
+  /** Pick a model that still exists: the preset's fallbacks first, then the list. */
+  function chooseModel(ids, provider) {
+    const preset = presetFor(provider) || {};
+    const list = (ids || []).map((id) => String(id));
+    if (!list.length) return null;
+    const preferred = [preset.model, ...(preset.fallbacks || [])].filter(Boolean);
+    for (const candidate of preferred) {
+      if (list.includes(candidate)) return candidate;
+    }
+    const usable = list.filter((id) => !/whisper|tts|guard|embed|moderation|rerank|distil|specdec|vision-only/i.test(id));
+    for (const candidate of preset.fallbacks || []) {
+      const loose = usable.find((id) => id.startsWith(candidate.split(':')[0]));
+      if (loose) return loose;
+    }
+    const chatty = usable.filter((id) => /chat|instruct|gpt-oss|qwen|llama-3|gemini|mistral|mixtral|deepseek/i.test(id));
+    return (chatty[0] || usable[0]) ?? null;
+  }
+
+  async function healModel() {
+    const url = modelsUrl(cfg.url);
+    if (!url || !/\/models$/.test(url)) return false;
+    try {
+      const res = await fetchImpl(url, {
+        headers: { ...(cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}) },
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      const ids = (data?.data || data?.models || []).map((m) => m?.id || m?.name).filter(Boolean);
+      const next = chooseModel(ids, cfg.provider);
+      if (!next || next === cfg.model) return false;
+      logger.warn('llm', `${cfg.model} is not served any more, switching to ${next}`, { provider: cfg.provider });
+      cfg = { ...cfg, model: next };
+      failures = 0;
+      if (onChange) onChange(publicConfig());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return { get enabled() { return enabled; }, reply, status, configure, cleanAnswer, publicConfig, chooseModel, healModel };
 }

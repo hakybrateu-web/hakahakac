@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.6.0 — gifts no longer drown out the chat; the model heals itself
+
+**Why he ignored comments in a real stream.** Gift lines rank above comment lines
+in the queue, and a comment could only *enter* that queue while Santa was silent.
+In a room that sends gifts constantly he is never silent, so the chat never got a
+slot: a 46-second replay with 25 comments and 20 gifts produced **six gift lines
+and zero answers**. That is exactly what the stream sounded like.
+
+- A comment is queued even while he is talking; the order is decided when he is
+  free, not when the message lands.
+- After a gift line, a waiting comment goes next. Gifts keep priority when no
+  comment is ready, and a big gift (100+ coins, or a streak) may still jump a
+  plain "hi". Same replay: gift, comment, gift, comment.
+- A two-letter "hi" / "yo" is a greeting again (it was rejected as too short);
+  `gg`, `ok`, `nice` and mash stay silent.
+- Fixed a hole in the `age` answers (`,,` in the array) that could hand out an
+  empty line, and added a test that walks every hand-written pool for empty
+  entries.
+
+**Right to left, the AI.** Groq retired `llama-3.3-70b-versatile` on 2026-08-16,
+so every request came back `HTTP 404` and the panel only said "error 404".
+
+- Groq's preset now points at `openai/gpt-oss-120b`, every preset carries
+  fallback ids, and `openai/gpt-oss-*` / Qwen 3 get `max_tokens` 600 with
+  `reasoning_effort: low` (their thinking spends the completion budget and a
+  small budget returns an empty answer).
+- If a request fails with 400/404, the server asks the provider `GET /models`,
+  picks a model it actually serves (preset order first, then any chat model,
+  never whisper/tts/guard), saves the switch and retries once. A future
+  retirement heals itself instead of going silent.
+- The panel shows the provider's exact error and the model that answered.
+
+Tests: **148 pass** (fair scheduling under a gift flood, self-healing model,
+thinking-model budget, no empty slots in any pool, "hi" is answered).
 ## 1.5.3 — the provider list actually appears
 
 - Fixed an empty dropdown in the *Conversation AI* card. The panel's `api()`
