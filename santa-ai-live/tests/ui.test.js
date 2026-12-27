@@ -138,3 +138,12 @@ test('the phone remembers the LIVE and reconnects after a server restart', () =>
   assert.match(main, /manualDisconnect/, 'an explicit Disconnect must not be undone by the auto reconnect');
   assert.match(read('src/admin.js'), /localStorage\.setItem\('santa\.tiktokUser'/, 'connecting from the panel must also be remembered');
 });
+
+test('the operator panel asks for the AI provider list with GET', () => {
+  const admin = read('src/admin.js');
+  // api() defaults to POST; a POST to the status endpoint answers without the
+  // provider list, which left the dropdown empty.
+  assert.ok(admin.includes("api('/api/admin/llm', { token, method: 'GET' })"), 'the status call must be a GET');
+  assert.match(read('admin.html'), /id="llmProvider"/, 'the panel renders a provider picker');
+  assert.match(read('admin.html'), /id="llmKey"/, 'the panel has a field for the key');
+});

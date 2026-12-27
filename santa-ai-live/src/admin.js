@@ -25,9 +25,11 @@ async function loadLlm() {
   const select = $('llmProvider');
   if (!hint || !select) return;
   try {
-    const data = await api('/api/admin/llm', { token });
+    // api() defaults to POST, and the status endpoint is a GET: without this the
+    // dropdown renders empty because the answer carries no provider list.
+    const data = await api('/api/admin/llm', { token, method: 'GET' });
     const llm = data.llm || {};
-    if (!select.dataset.filled) {
+    if (!select.dataset.filled && data.providers?.length) {
       select.replaceChildren(
         ...(data.providers || []).map((p) => {
           const option = document.createElement('option');

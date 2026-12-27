@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.3 — the provider list actually appears
+
+- Fixed an empty dropdown in the *Conversation AI* card. The panel's `api()`
+  helper defaults to `POST`, so the status request was a POST with no body: the
+  server answered with the status but no provider list, and the picker rendered
+  empty. It now asks with `GET`.
+- A body-less `POST /api/admin/llm` is treated as a status request: it answers
+  with the provider list and changes nothing (previously it re-saved the current
+  provider for no reason).
+- 143 tests (new: the panel must request the list with `GET`, and a body-less
+  POST must not change the saved choice).
+
 ## 1.5.2 — the panel points at itself
 
 - The voice line in *Show controls* no longer tells the operator to set
