@@ -251,6 +251,14 @@ export const SOCIAL_SR = {
   joke: [
     'Šta je rekao božićni ukras jelki? Previše se kačiš. Ho ho ho!',
     'Zašto je Deda Mraz otišao kod lekara? Zbog promuklog ho ho ho glasa. Ho ho!',
+    'Šta radi sneško u julu? Pudl. Vilenjaci ne vole tu šalu, ali ja je pričam svake godine.',
+    'Zašto irvasi nikad ne pobede na trci u krug? Zato što stalno gledaju u moj nos, a ne u stazu.',
+    'Pitao sam vilenjaka da mi ispriča vic. Dao mi je spisak poslova. Ipak je bio smešniji od mene.',
+    'Šta kaže kakao šoljici? Preblizu si mi. Sada su u vezi, a ja ne mogu da spavam od njihovog šaputanja.',
+    'Zašto ja nikad ne izgubim u igri skrivanja? Brada me izda svaki put, bez izuzetka.',
+    'Ima moje sanke grejanje. Zove se irvas i stalno se žali da je gorivo skupo.',
+    'Zašto je radionica u januaru puna nereda? Zato što svaki vilenjak prespava u nekom poklonu.',
+    'Pitali su me koliko imam godina. Rekao sam: dovoljno da se sećam kada su bombone bile štapovi za hodanje.',
   ],
   song: [
     'Mogu da pevam, ali moje pevanje je uglavnom brada. Irvasi imaju bolje glasove.',
@@ -404,4 +412,22 @@ export const EMOJI_SR = [
   'Vidim srca, {name}! Ho ho ho, i ja tebi šaljem jedno veliko.',
   'Ho ho, {name}, emoji govori više od reči. Primljeno!',
   '{name}, ta poruka je stigla bez reči, ali srce se vidi. Hvala!',
+];
+
+// Santa reads Serbian letters out loud too, before he answers them.
+export const LETTER_SR = [
+  '{name} piše: „{quote}“',
+  'Stiže pismo. {name} piše: „{quote}“',
+  'Evo pisma — {name} piše: „{quote}“',
+  'Čitam: {name} piše „{quote}“',
+  'Još jedno pismo. {name} piše: „{quote}“',
+  'Pismo od {name}: „{quote}“',
+];
+
+// Short, funny reactions Santa uses right after reading a letter out loud.
+export const LETTER_REACT_SR = [
+  'Ho ho, ovo pismo ide pravo na zid radionice.',
+  'Vilenjaci će ovo prepisivati cele nedelje.',
+  'Hvala ti, {name}, ovo mi je popravilo bradu.',
+  'Ovo je bolje od bilo kog spiska želja, {name}.',
 ];

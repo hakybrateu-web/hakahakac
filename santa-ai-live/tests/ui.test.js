@@ -108,9 +108,13 @@ test('the stage tells viewers what to do, in a line next to Santa', () => {
   assert.match(css, /\.santa-cta\.is-away\s*\{[^}]*opacity:\s*0/, 'the pill hides while he speaks');
   assert.match(read('src/ui.js'), /cta\?\.classList\.add\('is-away'\)/, 'showCaption moves the pill away');
   assert.match(read('src/ui.js'), /cta\?\.classList\.remove\('is-away'\)/, 'hideCaption brings it back');
-  // The chat feed stops short of that corner.
-  const chatCss = /\.chat\s*\{([^}]*)\}/.exec(css);
-  assert.ok(chatCss && /right:\s*4[0-9]%/.test(chatCss[1]), 'the chat feed leaves the corner to the pill');
+  // The letter card is the only reading surface left on the stage, and it must
+  // leave that corner alone too.
+  const letterCss = /\.letter\s*\{([^}]*)\}/.exec(css);
+  assert.ok(letterCss, '.letter must have a rule');
+  assert.match(letterCss[1], /left:\s*50%/, 'the letter is centred');
+  assert.match(letterCss[1], /width:\s*min\(/, 'the letter never runs off a phone');
+  assert.doesNotMatch(read('index.html'), /id="chat"/, 'the chat column is gone: comments arrive as letters');
 });
 
 test('join cards stay small and quiet so they never take over the stage', () => {

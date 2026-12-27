@@ -5,7 +5,7 @@
 import * as L from './lines.js';
 import { speakable } from './moderation.js';
 import { analyzeComment, classify, topicById, quoteSnippet } from './understanding.js';
-import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, STATEMENT_SR, EMOJI_SR, GIFT_ASK_SR, srNumberWord } from './serbian.js';
+import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, STATEMENT_SR, EMOJI_SR, GIFT_ASK_SR, LETTER_SR, srNumberWord } from './serbian.js';
 
 export { classify };
 
@@ -127,6 +127,21 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     const pool = lang === 'sr' ? CROWD_SR : CROWD_EN;
     return { text: speakable(pick(pool, {}), config?.maxLineChars ?? 240, { lang }), lang, mood: 'cheerful', gesture: 'talk', priority: 80 };
   }
+
+  // Santa reads the letter aloud before he answers it: that is the format now.
+  const LETTER = [
+    'A letter from {name}: “{quote}”',
+    'Here is a note from {name}: “{quote}”',
+    '“{quote}”, writes {name}',
+    'This one is from {name}: “{quote}”',
+    'One more letter, from {name}: “{quote}”',
+    'Let me read it. {name} writes: “{quote}”',
+    'Ah, a letter from {name}: “{quote}”',
+  ];
+  const LETTER_ASK = [
+    'A letter from {name}: “{quote}”. Let us see what I can do about that.',
+    '“{quote}”, writes {name}, and I am listening.',
+  ];
 
   const LAUGH = [
     'Ho ho ho! Glad I am entertaining you, {name}.',
@@ -338,5 +353,32 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     return null;
   }
 
-  return { forEvent, forChat, crowdLine, pick, remember, classify };
+  /**
+   * Read a viewer's letter out loud. The quote is cleaned first: no links, no
+   * emoji soup, no hundred-word paragraphs in Santa's mouth.
+   */
+  function letterFor({ name = 'friend', quote = '', lang = 'en', priority = 73 } = {}) {
+    const clean = String(quote || '')
+      .replace(/https?:\/\/\S+/gi, '')
+      .replace(/[@#]\w+/g, '')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (clean.replace(/[^\p{L}\p{N}]/gu, '').length < 2) return null;
+    const short = clean.length > 110 ? `${clean.slice(0, 107).replace(/[\s,.;:]+$/, '')}…` : clean;
+    const pool = lang === 'sr' ? LETTER_SR : LETTER;
+    const text = pick(pool, { name, quote: short });
+    if (!text) return null;
+    return {
+      text: speakable(text, config?.maxLineChars ?? 240, { lang }),
+      lang,
+      mood: 'warm',
+      gesture: 'talk',
+      priority,
+      quote: short,
+      reader: name,
+    };
+  }
+
+  return { forEvent, forChat, crowdLine, letterFor, pick, remember, classify };
 }

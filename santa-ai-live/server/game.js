@@ -94,6 +94,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   // Last few spoken kinds: a room that keeps sending gifts used to drown out
   // every comment, because gift lines outrank them in the queue.
   const recentKinds = [];
+  let letterSeq = 0;
+  const announcedLetters = new Set();
   let lastSpeechEnd = 0;
   let lastChatReply = 0;
   // Comments are collected here and presented to Santa in windows, so he reads
@@ -260,7 +262,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     for (let i = 0; i < queue.length; i++) {
       const item = queue[i];
       if (!settings.aiEnabled && item.kind !== 'test') continue;
-      if (item.kind === 'chat') {
+      if (item.kind === 'chat' && !item.followUp) {
         if (now - lastChatReply < config.chatReplyCooldownMs) continue;
         const cooldown = cooldowns.get(item.viewer?.uniqueId) || 0;
         if (now - cooldown < config.perViewerChatCooldownMs) continue;
@@ -284,6 +286,14 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (chosen.kind === 'chat') {
       lastChatReply = now;
       if (chosen.viewer?.uniqueId) cooldowns.set(chosen.viewer.uniqueId, now);
+    }
+
+    // The stage opens the envelope at the same moment he starts reading it, so a
+    // letter never hangs on screen long before its own words.
+    if (chosen.letterMeta && !announcedLetters.has(chosen.letterMeta.id)) {
+      announcedLetters.add(chosen.letterMeta.id);
+      if (announcedLetters.size > 40) announcedLetters.delete(announcedLetters.values().next().value);
+      broadcast({ t: 'letter', data: chosen.letterMeta });
     }
 
     const id = chosen.id;
@@ -330,6 +340,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         mood: chosen.mood || 'warm',
         gesture: chosen.gesture || 'talk',
         kind: chosen.kind,
+        source: chosen.source || null,
+        letter: chosen.letter || null,
         viewer: chosen.viewer || null,
         test: !!chosen.test,
       },
@@ -594,7 +606,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     if (!force && now - lastCommentReplyAt < config.commentGapMs) return;
     // A flood of comments gets one line about the room itself, so Santa never
     // looks like he is answering into a void.
-    if (!force && commentBuffer.length >= 6 && now - lastCrowdAt > 120000) {
+    if (config.crowdLines === true && !force && commentBuffer.length >= 6 && now - lastCrowdAt > 120000) {
       const langs = commentBuffer.slice(-6).map((entry) => entry.line.lang);
       const lang = langs.filter((l) => l === 'sr').length >= 3 ? 'sr' : 'en';
       const crowd = dialogue.crowdLine(lang);
@@ -611,6 +623,30 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     const [entry] = commentBuffer.splice(index, 1);
     const { viewer, line, text, intent } = entry;
     const meta = { viewer: entry.mini, viewerLabel: viewer.displayName, test: entry.test };
+
+    // One letter at a time: the stage shows the envelope opening, Santa reads the
+    // comment out loud, then he answers it. The read is queued right away so it
+    // lands before the answer, and the answer is marked as its follow-up so the
+    // chat cooldown cannot put a pause between "reads it" and "answers it".
+    const sender = viewer.displayName || viewer.nickname || 'a viewer';
+    const lang = line.lang === 'sr' ? 'sr' : 'en';
+    const letter = {
+      id: 'L' + ++letterSeq,
+      from: sender,
+      avatar: meta.viewer?.avatar || null,
+      text: String(text || '').slice(0, 220),
+      lang,
+      at: now,
+      test: !!entry.test,
+    };
+    let read = null;
+    if (config.readLetters !== false) read = dialogue.letterFor({ name: sender, quote: text, lang, priority: (line.priority || 70) + 3 });
+    if (read) {
+      // followUp: the comment's cooldowns were already charged when it was
+      // accepted, so the read must not be skipped by them - otherwise the answer
+      // jumps ahead of the letter it answers.
+      enqueue({ ...read, kind: 'chat', followUp: true, ...meta, letter: letter.id, letterMeta: letter, source: 'letter' });
+    }
     // With a model attached it answers the conversation itself - questions,
     // statements, small talk - because that is where logic beats a script. The
     // curated line is what speaks if the model is slow, down or off character.
@@ -633,15 +669,19 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         })
         .then((answer) => {
           if (myEpoch !== epoch || !settings.aiEnabled) return;
-          enqueue(answer ? { text: answer, lang, mood: line.mood || 'warm', gesture: line.gesture || 'talk', priority: 74, kind: 'chat', ...meta, source: 'llm' } : { ...line, kind: 'chat', ...meta });
+          enqueue(
+            answer
+              ? { text: answer, lang, mood: line.mood || 'warm', gesture: line.gesture || 'talk', priority: 74, kind: 'chat', followUp: true, ...meta, letter: letter.id, letterMeta: letter, source: 'llm' }
+              : { ...line, kind: 'chat', followUp: true, ...meta, letter: letter.id, letterMeta: letter },
+          );
           emitState(true);
         })
         .catch(() => {
-          enqueue({ ...line, kind: 'chat', ...meta });
+          enqueue({ ...line, kind: 'chat', followUp: true, ...meta, letter: letter.id, letterMeta: letter });
         });
       return;
     }
-    enqueue({ ...line, kind: 'chat', ...meta });
+    enqueue({ ...line, kind: 'chat', followUp: true, ...meta, letter: letter.id, letterMeta: letter });
   }
 
   const commentClock = setInterval(() => {

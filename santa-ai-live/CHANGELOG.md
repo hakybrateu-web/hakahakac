@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.7.0 — comments become letters, and silence is a feature
+
+The stream now runs on letters instead of a chat column.
+
+- **The chat column is gone.** A comment arrives as a letter: the envelope slides
+  up, the flap swings open, the note shows "Lillyana writes" and the comment
+  itself, then Santa **reads it out loud** and answers it. One letter at a time;
+  the next one only starts when he is free, so two letters never talk over
+  each other.
+- The read and the answer are one unit: after the read, the answer skips the
+  chat cooldown (it used to jump ahead of the letter it was answering).
+- Gifts stay thank-yous and never open a letter.
+- **Silence when nothing happens.** Ambient "room" lines are off by default
+  (`CROWD_LINES=1` brings them back); joins, likes, follows and shares update the
+  stage without a word. No comment, no gift, no talking.
+- Caption steps down while a letter is open, so the letter and his words never
+  overlap on a phone.
+- More material: 12 new English jokes and 8 Serbian ones, four Serbian letter
+  reactions, seven English letter framings - and the picker still never repeats
+  the previous line.
+
+Tests: **150 pass** (new: one letter per comment, the letter carries the comment
+text, the read comes before the answer, gifts open no letter, a quiet room stays
+quiet, the stage markup has no chat column).
 ## 1.6.0 — gifts no longer drown out the chat; the model heals itself
 
 **Why he ignored comments in a real stream.** Gift lines rank above comment lines

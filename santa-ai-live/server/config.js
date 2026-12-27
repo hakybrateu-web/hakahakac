@@ -74,6 +74,11 @@ export const config = {
   // Comments are collected and presented to Santa like a host reading chat: one
   // reply at a time, quickly when the room is quiet, with a small gap when it is
   // busy, and never a queue of overlapping answers.
+  // Letters: a comment becomes a letter on the stage and Santa reads it aloud
+  // before answering. Crowd/ambient lines stay off - silence is correct when
+  // nothing is happening.
+  readLetters: !/^(0|false|no)$/i.test(env.READ_LETTERS || '1'),
+  crowdLines: /^(1|true|yes)$/i.test(env.CROWD_LINES || ''),
   commentGapMs: num(env.COMMENT_GAP_MS || env.COMMENT_WINDOW_MS, 1500),
   commentBatchMs: num(env.COMMENT_BATCH_MS, 350),
   commentStaleMs: num(env.COMMENT_STALE_MS, 45000),
