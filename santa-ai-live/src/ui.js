@@ -1,4 +1,4 @@
-// Stage UI: status, viewer chips, chat feed, captions, join and gift cards.
+// Stage UI: status, viewer chips, letters (one per comment), captions, joins and gifts.
 // Kept deliberately small and DOM-cheap: a live stream runs for hours on a phone.
 
 const $ = (id) => document.getElementById(id);
@@ -49,7 +49,10 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     caption: $('caption'),
     cta: $('santaCta'),
     captionText: $('captionText'),
-    chat: $('chat'),
+    letterLayer: $('letterLayer'),
+    letterCard: $('letterCard'),
+    letterFrom: $('letterFrom'),
+    letterText: $('letterText'),
     statViewers: $('statViewers'),
     statLikes: $('statLikes'),
     statGifts: $('statGifts'),
@@ -222,71 +225,43 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     return '🎀';
   }
 
-  function feedRow(item) {
-    const row = document.createElement('div');
-    row.className = 'chat-row ' + (item.kind === 'santa' || item.kind === 'santa-caption' ? 'santa' : item.kind === 'system' ? 'system' : '');
-    const isSanta = row.classList.contains('santa');
-    if (isSanta) {
-      const face = document.createElement('div');
-      face.className = 'chat-avatar santa-face';
-      face.textContent = 'S';
-      face.style.cssText = 'width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#7d1313,#3a0d10);border:1px solid rgba(232,189,106,.45);font:700 11px Cinzel,serif;color:#f6dfae;flex:none';
-      row.append(face);
-    } else if (item.viewer) {
-      row.append(avatar(item.viewer.avatar, item.viewer.displayName || item.viewer.nickname));
-    }
-    const body = document.createElement('div');
-    body.className = 'chat-body';
-    const who = document.createElement('span');
-    who.className = 'who';
-    if (isSanta) who.textContent = 'Santa';
-    else if (item.kind === 'system') who.textContent = 'Workshop';
-    else if (item.viewer) {
-      who.textContent = item.viewer.displayName || item.viewer.nickname || 'viewer';
-      if (item.viewer.returning) {
-        const badge = document.createElement('span');
-        badge.className = 'badge';
-        badge.textContent = 'BACK';
-        who.append(badge);
-      }
-    }
-    const text = document.createElement('span');
-    text.textContent = item.text || describeEvent(item);
-    body.append(who, text);
-    row.append(body);
-    return row;
+  // ---------------------------------------------------------------- letters
+  // One comment = one letter. The envelope opens, the note is shown, and Santa
+  // reads it aloud (the server speaks the same words a moment later).
+  function showLetter(data) {
+    if (!els.letterLayer || !data) return;
+    const from = String(data.from || 'a viewer').slice(0, 40);
+    const text = String(data.text || '').slice(0, 220);
+    if (!text) return;
+    els.letterFrom.textContent = `${from} writes`;
+    els.letterText.textContent = text;
+    els.letterLayer.hidden = false;
+    document.body.classList.add('has-letter');
+    const card = els.letterCard;
+    card.classList.remove('is-in', 'is-open', 'is-out');
+    // Restart the entrance even when letters arrive back to back.
+    void card.offsetWidth;
+    card.classList.add('is-in');
+    clearTimeout(letterOpenTimer);
+    clearTimeout(letterHideTimer);
+    letterOpenTimer = setTimeout(() => card.classList.add('is-open'), 240);
+    letterHideTimer = setTimeout(() => hideLetter(), 12000);
   }
 
-  function describeEvent(item) {
-    if (item.kind === 'join') return 'joined the workshop';
-    if (item.kind === 'follow') return 'followed the workshop';
-    if (item.kind === 'share') return 'shared the stream';
-    if (item.kind === 'subscribe') return 'subscribed';
-    if (item.kind === 'gift') return `sent ${item.gift?.name || 'a gift'}${item.gift?.count > 1 ? ' ×' + item.gift.count : ''}`;
-    if (item.kind === 'comment') return item.text || '';
-    return '';
+  function hideLetter() {
+    const card = els.letterCard;
+    if (!card || !els.letterLayer || els.letterLayer.hidden) return;
+    card.classList.add('is-out');
+    clearTimeout(letterHideTimer);
+    letterHideTimer = setTimeout(() => {
+      els.letterLayer.hidden = true;
+      document.body.classList.remove('has-letter');
+      card.classList.remove('is-in', 'is-open', 'is-out');
+    }, 320);
   }
 
-  /** Diff the server feed and append new rows. */
-  function syncFeed(feed) {
-    if (!Array.isArray(feed)) return;
-    const fresh = feed.filter((f) => f.id > lastFeedId);
-    for (const item of fresh) {
-      lastFeedId = Math.max(lastFeedId, item.id);
-      if (item.kind === 'join') {
-        // Cards are for the moment someone arrives, not for a replayed backlog.
-        if (Date.now() - (item.ts || 0) < 20000) addJoin(item.viewer);
-        continue;
-      }
-      if (item.kind === 'gift') continue; // the gift-burst card already shows it
-      // Santa's words belong to the caption and the ticker. Keeping them out of
-      // the chat column is what makes the left side read as viewer comments.
-      if (item.kind === 'santa' || item.kind === 'santa-caption') continue;
-      els.chat.append(feedRow(item));
-    }
-    if (fresh.length) while (els.chat.children.length > 5) els.chat.firstChild.remove();
-    if (feed.length) lastFeedId = Math.max(lastFeedId, feed[feed.length - 1].id || 0);
-  }
+  let letterOpenTimer = 0;
+  let letterHideTimer = 0;
 
   function showCaption(text, { durationMs = 5000 } = {}) {
     clearTimeout(captionTimer);
@@ -353,7 +328,6 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     );
     setStats(state.stats || {});
     setViewers(state.viewers || []);
-    syncFeed(state.feed || []);
     setTest(!!state.test);
     const last = [...(state.feed || [])].reverse().find((f) => f.text);
     if (last?.text) setTicker(last.kind === 'santa' ? `Santa: ${last.text}` : last.text);
@@ -388,6 +362,8 @@ export function createUi({ onMute, onSoundTest, onJoin, onGift, onLike, onTiktok
     setViewers,
     addJoin,
     addGift,
+    showLetter,
+    hideLetter,
     showCaption,
     hideCaption,
     setTicker,

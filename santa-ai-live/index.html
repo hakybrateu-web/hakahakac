@@ -48,7 +48,18 @@
         <div class="caption-text" id="captionText"></div>
       </div>
 
-      <section class="chat" id="chat" aria-label="Live chat" aria-live="polite"></section>
+      <!-- A comment arrives as a letter: the envelope opens, Santa reads it aloud,
+           then he answers it. No chat column on the stage. -->
+      <section class="letter" id="letterLayer" hidden aria-live="polite">
+        <div class="letter-card" id="letterCard">
+          <div class="letter-flap" aria-hidden="true"></div>
+          <div class="letter-paper">
+            <div class="letter-from" id="letterFrom">A letter</div>
+            <p class="letter-text" id="letterText"></p>
+            <div class="letter-seal" aria-hidden="true">S</div>
+          </div>
+        </div>
+      </section>
 
       <footer class="footer">
         <div class="ticker" id="ticker">Welcome to the North Pole workshop. Tap “Enter the workshop” to hear Santa.</div>

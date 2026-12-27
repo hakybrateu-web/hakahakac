@@ -20,6 +20,7 @@ function makeGame(overrides = {}) {
   const cfg = {
     ...baseConfig,
     replyCooldownMs: 0,
+    readLetters: false,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
     commentGapMs: 40,
@@ -448,5 +449,44 @@ test('a two-letter hello is a greeting, not noise', async () => {
   game.ingest({ type: 'chat', user: { uniqueId: 'gg', nickname: 'Gg' }, text: 'gg' });
   await wait(150);
   assert.equal(speaks(sent).length, 1, '"gg" is still not worth a line');
+  game.stop();
+});
+
+test('a comment arrives as a letter: it is shown, read aloud, then answered', async () => {
+  const { game, sent } = makeGame({ readLetters: true });
+  game.ingest(chat('letter1', 'Lillyana', 'Hi xie xie santa'));
+  await waitFor(() => speaks(sent).length >= 1);
+
+  const letters = sent.filter((m) => m.t === 'letter').map((m) => m.data);
+  assert.equal(letters.length, 1, 'exactly one letter for one comment');
+  assert.equal(letters[0].from, 'Lillyana');
+  assert.match(letters[0].text, /xie xie/, 'the letter holds the comment itself');
+  assert.ok(letters[0].id, 'the letter has an id the stage can key on');
+
+  const first = speaks(sent)[0];
+  assert.equal(first.source, 'letter', 'the first line is the reading of the letter');
+  assert.match(first.text, /Lillyana/, 'he says who wrote it');
+  assert.match(first.text, /xie xie/i, 'and reads the comment out loud');
+  game.endSpeech(first.id);
+
+  await waitFor(() => speaks(sent).length >= 2);
+  const second = speaks(sent)[1];
+  assert.notEqual(second.text, first.text, 'the answer is a different line');
+  assert.equal(second.letter, letters[0].id, 'the answer is tied to the same letter');
+  game.stop();
+});
+
+test('a gift is not a letter, and nothing is said while nothing happens', async () => {
+  const { game, sent } = makeGame({ readLetters: true });
+  game.ingest({ type: 'join', user: { uniqueId: 'j1', nickname: 'Guest' } });
+  game.ingest({ type: 'like', user: { uniqueId: 'j1', nickname: 'Guest' }, count: 20 });
+  game.ingest({ type: 'follow', user: { uniqueId: 'j2', nickname: 'Fan' } });
+  await wait(400);
+  assert.equal(speaks(sent).length, 0, 'a quiet room stays quiet');
+  assert.equal(sent.filter((m) => m.t === 'letter').length, 0, 'and no letters appear');
+
+  game.ingest({ type: 'gift', user: { uniqueId: 'g1', nickname: 'Giver' }, giftName: 'Rose', count: 1, coins: 1 });
+  await waitFor(() => speaks(sent).length >= 1);
+  assert.equal(sent.filter((m) => m.t === 'letter').length, 0, 'a gift is a thank-you, not a letter');
   game.stop();
 });

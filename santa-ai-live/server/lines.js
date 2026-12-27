@@ -152,6 +152,17 @@ export const JOKES = [
   'Why does Rudolph love the workshop? Because his nose is always glowing about something.',
   'What did the gingerbread man say when he got hurt? Do not worry, I am crumbly but I am tough.',
   'How does Santa keep his beard so white? Snow shampoo, and a bit of magic.',
+  'Why do elves never get cold? They work in a shop that is always elf-heated. Ho ho ho.',
+  'What do you call an elf who sings? A wrapper. The bad jokes are free, the good ones cost cocoa.',
+  'Why did the reindeer get a ticket? It parked in the snow lane and argued with a snowman.',
+  'What is Santa short for? Because he has little legs. Ho ho, that one is older than my boots.',
+  'Why do I never lose at hide and seek? The beard gives me away, every single time.',
+  'What did the cocoa say to the marshmallow? You are getting too close. They are dating now.',
+  'My sleigh has a heater. It is called a reindeer, and it complains about the fuel.',
+  'Why is the workshop so messy in January? Because every elf takes a nap inside a present.',
+  'I asked an elf for a joke. He gave me a list of chores. Honestly, funnier than my jokes.',
+  'What do you call a snowman with a six-pack? An abdominal snowman. The elves refuse to laugh.',
+  'Rudolph tried to fix the chimney once. We now have two chimneys and one very sorry reindeer.',
 ];
 
 export const SONGS = [

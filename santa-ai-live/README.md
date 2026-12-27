@@ -77,6 +77,9 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 **Director** (`server/game.js`)
 - Server-authoritative queue: priority + pacing, so the browser can be slow without
   changing who is thanked.
+- **A comment is a letter.** It slides onto the stage as an envelope, the flap
+  opens, the note is shown with the viewer's name, and Santa reads it out loud
+  before he answers it - one letter at a time, never two voices at once.
 - **Comments are read like a host reads chat.** Santa answers within about a
   second when the stage is quiet, and never faster than `COMMENT_GAP_MS` (1.5 s)
   while chat is busy; he finishes a line before starting the next, and comments
@@ -181,7 +184,7 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   and the left column is viewer comments only; Santa's lines live in the caption
   and the ticker.
 - Brand/status, live viewer strip with avatars, hearts/gifts/viewers counters,
-  join cards, gift bursts, Santa captions, live chat with TEST badges, ticker,
+  join cards, gift bursts, Santa captions, the opened letter with TEST badges, ticker,
   mute and sound test, plus a **TikTok** button that opens a username sheet with
   Connect / Disconnect and live status — no password required.
 - Tap-to-start gate satisfies Android's audio autoplay rules.

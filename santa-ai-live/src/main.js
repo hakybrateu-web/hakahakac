@@ -255,6 +255,9 @@ function handleMessage(msg) {
     case 'gift-burst':
       ui.addGift(msg.data);
       break;
+    case 'letter':
+      ui.showLetter(msg.data);
+      break;
     case 'animation':
       if (msg.data?.gesture) gestureQueue.push(msg.data.gesture);
       if (msg.data?.mood) setMood(msg.data.mood, 7000);

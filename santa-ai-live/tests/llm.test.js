@@ -155,6 +155,7 @@ test('with a local model attached, unknown questions use it and fall back safely
     const cfg2 = {
       ...baseConfig,
       replyCooldownMs: 0,
+      readLetters: false,
       chatReplyCooldownMs: 0,
       perViewerChatCooldownMs: 0,
       commentGapMs: 40,
@@ -196,6 +197,7 @@ test('with a model attached, a statement is answered by the model in Serbian', a
   const cfg2 = {
     ...baseConfig,
     replyCooldownMs: 0,
+    readLetters: false,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
     commentGapMs: 40,
