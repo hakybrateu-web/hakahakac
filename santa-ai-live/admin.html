@@ -39,6 +39,25 @@
             <button id="disconnectBtn">Disconnect</button>
           </div>
           <p class="status-line" id="statusLine">Not connected.</p>
+          <p class="status-line" id="feedLine"></p>
+          <details class="auth">
+            <summary>Nothing is arriving? Add a TikTok cookie or sign key</summary>
+            <p class="hint">
+              TikTok often opens the connection and then sends nothing to an anonymous client. Pasting a
+              cookie from your own logged-in TikTok session fixes that, free. On a phone: open TikTok in the
+              browser, log in, then copy <code>sessionid</code> and <code>tt-target-idc</code> from the site
+              cookies. A sign-server key (Euler Stream) works too. Then press Connect again.
+            </p>
+            <div class="row">
+              <input id="ttSession" type="password" autocomplete="off" spellcheck="false" placeholder="sessionid cookie" />
+              <input id="ttIdc" type="text" autocomplete="off" spellcheck="false" placeholder="tt-target-idc (useast1a)" />
+            </div>
+            <div class="row">
+              <input id="ttSignKey" type="password" autocomplete="off" spellcheck="false" placeholder="sign API key (optional)" />
+              <button id="ttAuthBtn">Save and reconnect</button>
+            </div>
+            <p class="hint" id="ttAuthMsg"></p>
+          </details>
           <p class="hint">The unofficial connector can break when TikTok changes its systems. If it errors, update <code>tiktok-live-connector</code> and try again.</p>
         </section>
 

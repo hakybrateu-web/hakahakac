@@ -104,6 +104,8 @@ test('real connector payloads map onto the game event shape', () => {
 
 class FakeClient extends EventEmitter {
   static instances = [];
+  // Set by the room-info test only: the other tests assert exact event counts.
+  static roomInfo = null;
   constructor(username, options) {
     super();
     this.username = username;
@@ -114,7 +116,12 @@ class FakeClient extends EventEmitter {
   }
   async connect() {
     this.connectCalls++;
-    setImmediate(() => this.emit('connected', { roomId: 'room-1' }));
+    setImmediate(() =>
+      this.emit('connected', {
+        roomId: 'room-1',
+        ...(FakeClient.roomInfo ? { roomInfo: FakeClient.roomInfo } : {}),
+      }),
+    );
     return { roomId: 'room-1' };
   }
   async disconnect() {
@@ -157,6 +164,21 @@ test('connect / connected / disconnect lifecycle reaches the game exactly once p
   assert.equal(FakeClient.instances[0].disconnectCalls, 1);
   assert.equal(src.status().status, 'offline');
   assert.ok(statuses.some((s) => s.status === 'connecting'));
+});
+
+test('the room snapshot gives the stage a viewer count at connect', async () => {
+  FakeClient.roomInfo = { data: { status: 2, stats: { total_user: 91 } } };
+  const { src, events } = sourceWithFake();
+  await src.connect('santaclaus');
+  await wait(20);
+  FakeClient.roomInfo = null;
+  // The fake connector reports roomInfo in its connected payload, the way the real
+  // one does with fetchRoomInfoOnConnect: 91 people were watching.
+  assert.ok(
+    events.some((e) => e.type === 'viewer_count' && e.viewerCount === 91),
+    `viewer count seeded from room info, got: ${JSON.stringify(events)}`,
+  );
+  await src.disconnect();
 });
 
 test('an unexpected drop triggers a reconnect with the same username', async () => {
@@ -228,7 +250,28 @@ test('connector v2.6 options are shaped the way the library expects', async () =
   assert.deepEqual(opts.session, {
     cookie: { type: 'cookie', value: { sessionId: 'session-abc', ttTargetIdc: 'useast1a' } },
   });
+  // A cookie that is not forwarded to the WebSocket changes nothing: the socket
+  // keeps its anonymous identity and TikTok sends no events.
+  assert.equal(opts.authenticateWs, true);
   assert.equal(opts.enableExtendedGiftInfo, true);
+  await src.disconnect();
+});
+
+test('a cookie without tt-target-idc still produces a usable session bundle', async () => {
+  FakeClient.instances = [];
+  const src = createTikTokSource({
+    config: { ...baseConfig, tiktok: { ...baseConfig.tiktok, retryMs: 10, sessionId: 'session-abc', ttTargetIdc: '' } },
+    clientFactory: async () => FakeClient,
+  });
+  await src.connect('santaclaus');
+  await wait(20);
+  const opts = FakeClient.instances[0].options;
+  // The connector returns null from getSessionBundle() unless both cookies exist,
+  // and then the authenticated socket is impossible. Its own default idc is used.
+  assert.equal(opts.session.cookie.value.ttTargetIdc, 'useast1a');
+  assert.equal(opts.authenticateWs, true);
+  assert.equal(src.status().auth.cookie, true, 'the panel can show that a cookie is set');
+  assert.equal(src.status().auth.signKey, false);
   await src.disconnect();
 });
 
@@ -301,4 +344,53 @@ test('a decoded chat message travels from the connector to the stage feed', asyn
     await src.disconnect({ silent: true });
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('the connector tells the truth about a connection that delivers nothing', async () => {
+  const { src } = sourceWithFake();
+  await src.connect('santaclaus');
+  await wait(20);
+  const c = FakeClient.instances[0];
+  assert.equal(src.status().status, 'connected');
+  assert.equal(src.status().events, 0, 'no events have arrived yet');
+  assert.equal(src.status().trace.frames, 0);
+
+  // Socket frames and decoded messages are counted separately, so the panel can
+  // tell "TikTok sends nothing" from "we cannot read what TikTok sends".
+  c.emit('websocketData', Buffer.from('frame'));
+  c.emit('decodedData', 'WebcastLikeMessage');
+  c.emit('decodedData', 'WebcastLikeMessage');
+  assert.equal(src.status().trace.frames, 1);
+  assert.equal(src.status().trace.decoded, 2);
+  assert.equal(src.status().trace.types.WebcastLikeMessage, 2);
+
+  c.emit('chat', { user: { uniqueId: 'u1', nickname: 'Ana' }, content: 'ho ho' });
+  assert.equal(src.status().events, 1, 'a real event is counted');
+  assert.ok(src.status().silence <= 1, 'silence seconds reset when something arrives');
+  await src.disconnect();
+});
+
+test('a silent connection is named, not left looking healthy', async () => {
+  const { src } = sourceWithFake({ tiktok: { retryMs: 10, silenceMs: 20, silenceCheckMs: 10 } });
+  await src.connect('santaclaus');
+  await wait(60);
+  const status = src.status();
+  assert.equal(status.status, 'silent', 'an open socket that receives nothing is not "connected"');
+  assert.match(status.message, /no data is arriving/i);
+  assert.equal(status.error, 'no_events');
+  // The operator is told once, not on every check.
+  await wait(40);
+  assert.equal(src.status().status, 'silent', 'still silent, and still reported as such');
+  await src.disconnect();
+});
+
+test('a decoding failure is reported as a connector error, not swallowed', async () => {
+  const { src, statuses } = sourceWithFake();
+  await src.connect('santaclaus');
+  await wait(20);
+  FakeClient.instances[0].emit('error', { info: 'Websocket message decoding failed', exception: new Error('proto mismatch') });
+  assert.equal(src.status().status, 'error');
+  assert.match(src.status().message, /proto mismatch/);
+  assert.ok(statuses.some((s) => s.status === 'error'));
+  await src.disconnect();
 });

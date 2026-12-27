@@ -134,6 +134,17 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     '“{quote}”, writes {name}, and I am listening.',
   ];
 
+  // Short, readable comments that carry no question ("ok", "nice", "gg", "lol")
+  // still arrive as letters now: he reads them and says something friendly.
+  const LIGHT = [
+    'Ho ho, noted, {name}. Short and sweet.',
+    'Ha! Straight to the point, {name}. I like that.',
+    'Ho ho ho, I read you loud and clear, {name}.',
+    'That is a very {name} thing to say, and I approve.',
+    'Noted in the big book, {name}. In pencil, but noted.',
+    'Ho ho, the elves will be discussing that one all evening, {name}.',
+  ];
+
   const LAUGH = [
     'Ho ho ho! Glad I am entertaining you, {name}.',
     'Ha! At least somebody in this workshop is laughing, {name}.',
@@ -330,6 +341,20 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     return null;
   }
 
+  /** A friendly line for a readable comment that needs no real answer. */
+  function lightReply(viewer, text = '') {
+    const name = friendlyName(viewer?.sayName || viewer?.displayName || 'friend');
+    const core = pick(LIGHT, { name });
+    if (!core) return null;
+    return {
+      text: speakable(core, config?.maxLineChars ?? 240, { lang: 'en' }),
+      lang: 'en',
+      mood: 'cheerful',
+      gesture: 'talk',
+      priority: 50,
+    };
+  }
+
   /**
    * Read a viewer's letter out loud. The quote is cleaned first: no links, no
    * emoji soup, no hundred-word paragraphs in Santa's mouth.
@@ -356,5 +381,5 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     };
   }
 
-  return { forEvent, forChat, crowdLine, letterFor, pick, remember, classify };
+  return { forEvent, forChat, lightReply, crowdLine, letterFor, pick, remember, classify };
 }

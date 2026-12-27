@@ -193,7 +193,26 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
   let wanted = false;
   let retryTimer = null;
   let retries = 0;
-  let state = { status: 'offline', username: '', message: 'Not connected.', since: null, roomId: null, retries: 0, error: null };
+  let state = {
+    status: 'offline',
+    username: '',
+    message: 'Not connected.',
+    since: null,
+    roomId: null,
+    retries: 0,
+    error: null,
+    events: 0,
+    lastEventAt: null,
+  };
+  // A connection can be "open" and still deliver nothing: TikTok accepts the
+  // socket, then sends no messages because the anonymous webcast feed is limited.
+  // It used to look exactly like a broken show, so it is now detected and named.
+  let silentTimer = null;
+  let silenceWarned = false;
+  // Where does the stream stop? These counters tell the operator in the panel:
+  // frames = socket is alive, decoded = protobuf decoded, types = what TikTok sent.
+  const trace = { frames: 0, decoded: 0, failures: 0, entered: false, types: {} };
+  const seenTypes = new Set();
 
   function setStatus(patch) {
     state = { ...state, ...patch, retries };
@@ -209,6 +228,10 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
     try {
       const mapped = mapEvent(type, msg);
       if (mapped) {
+        // Counted only when the game actually gets something: "sent to Santa" in
+        // the panel must not include connectors events the game ignores.
+        state.events++;
+        state.lastEventAt = Date.now();
         onEvent?.(mapped);
       } else if (type === 'chat') {
         // Loud enough to debug a future TikTok field rename, quiet enough to ship.
@@ -227,6 +250,44 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
       const roomId = payload?.roomId || payload?.roomInfo?.roomId || null;
       setStatus({ status: 'connected', message: `Connected to @${state.username}.`, since: Date.now(), roomId, error: null });
       logger.info('tiktok', 'connected', { username: state.username, roomId });
+      // The room snapshot knows how many people are watching right now, so the
+      // stage has a viewer count before the first roomUser event arrives.
+      const info = payload?.roomInfo || payload?.roomInfo?.data ? payload.roomInfo : null;
+      const seeded = Number(
+        info?.data?.stats?.total_user ??
+          info?.data?.user_count ??
+          info?.data?.userCount ??
+          info?.data?.stats?.totalUser ??
+          info?.stats?.totalUser ??
+          info?.stats?.total_user ??
+          NaN,
+      );
+      if (Number.isFinite(seeded) && seeded > 0) {
+        onEvent?.({ type: 'viewer_count', ts: Date.now(), viewerCount: Math.round(seeded) });
+      }
+      silenceWarned = false;
+      clearInterval(silentTimer);
+      silentTimer = setInterval(() => {
+        if (!client || state.status !== 'connected') return;
+        const quietSince = state.lastEventAt || state.since || Date.now();
+        if (Date.now() - quietSince < (config.tiktok.silenceMs ?? 60000)) return;
+        if (silenceWarned) return;
+        silenceWarned = true;
+        const message = trace.frames === 0
+          ? 'Connected to TikTok but no data is arriving at all. TikTok is limiting the anonymous feed: ' +
+            'set TIKTOK_SESSION_ID (your TikTok cookie) or TIKTOK_SIGN_API_KEY, then reconnect.'
+          : 'Connected to TikTok and data is arriving, but it could not be read ' +
+            `(${trace.decoded} decoded, ${trace.failures} failed). The connector needs an update for this TikTok change.`;
+        logger.warn('tiktok', 'connected but no events', {
+          events: state.events,
+          frames: trace.frames,
+          decoded: trace.decoded,
+          failures: trace.failures,
+          entered: trace.entered,
+        });
+        setStatus({ status: 'silent', message, error: 'no_events' });
+      }, config.tiktok.silenceCheckMs ?? 15000);
+      silentTimer.unref?.();
     });
     c.on('disconnected', (payload) => {
       client = null;
@@ -239,12 +300,34 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
       scheduleRetry();
     });
     c.on('error', (err) => {
+      const detail = err?.exception || err?.error || err;
       const message =
         typeof err === 'string'
           ? err
-          : err?.message || err?.error?.message || err?.reason || err?.name || 'connector error';
-      logger.warn('tiktok', 'connector error', { message });
+          : detail?.message || detail?.error?.message || err?.message || err?.reason || err?.name || 'connector error';
+      const info = typeof err?.info === 'string' ? err.info : '';
+      if (/decod|decode/i.test(info) || /decod/i.test(message)) trace.failures++;
+      logger.warn('tiktok', 'connector error', info ? { message, info } : { message });
       setStatus({ status: 'error', message, error: message });
+    });
+    // Diagnostics only - never fed to the game. The connector emits these on the
+    // connection: `websocketData` for every frame, `decodedData` for every protobuf
+    // message it managed to decode, `enterRoom` for the room handshake.
+    c.on('websocketData', () => {
+      trace.frames++;
+    });
+    c.on('enterRoom', () => {
+      trace.entered = true;
+      logger.info('tiktok', 'entered the room feed');
+    });
+    c.on('decodedData', (method) => {
+      trace.decoded++;
+      const type = String(method || 'unknown');
+      trace.types[type] = (trace.types[type] || 0) + 1;
+      if (!seenTypes.has(type) && Object.keys(trace.types).length <= 25) {
+        seenTypes.add(type);
+        logger.info('tiktok', 'decoded message type', { type });
+      }
     });
     c.on('chat', (msg) => emit('chat', msg));
     c.on('gift', (msg) => emit('gift', msg));
@@ -282,6 +365,11 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
     wanted = true;
     clearRetry();
     state.username = username;
+    state.events = 0;
+    state.lastEventAt = null;
+    silenceWarned = false;
+    Object.assign(trace, { frames: 0, decoded: 0, failures: 0, entered: false, types: {} });
+    seenTypes.clear();
     setStatus({ status: 'connecting', username, message: `Connecting to @${username}…`, error: null });
     try {
       const Ctor = await make();
@@ -294,12 +382,19 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
       // bundled, and never a paid dependency of this project (see DEPLOYMENT.md).
       if (config.tiktok.signApiKey) options.apiKey = config.tiktok.signApiKey;
       if (config.tiktok.sessionId) {
+        // The connector drops a session bundle unless BOTH cookies are present, and
+        // its own default idc is `useast1a`: an empty one made the authenticated
+        // socket impossible.
         options.session = {
           cookie: {
             type: 'cookie',
-            value: { sessionId: config.tiktok.sessionId, ttTargetIdc: config.tiktok.ttTargetIdc || '' },
+            value: { sessionId: config.tiktok.sessionId, ttTargetIdc: config.tiktok.ttTargetIdc || 'useast1a' },
           },
         };
+        // Without this the connector keeps using its *anonymous* cookie on the
+        // WebSocket and the pasted session is never sent - the socket opens and
+        // then stays silent. This was the reason a cookie "did nothing".
+        options.authenticateWs = true;
       }
       client = new Ctor(username, options);
       bind(client);
@@ -320,6 +415,9 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
   }
 
   function friendlyError(message) {
+    if (/cookie|oauth bundle|session/i.test(message)) {
+      return 'The TikTok cookie was refused. Paste a fresh sessionid and tt-target-idc from a logged-in TikTok browser session, then press Connect again.';
+    }
     if (/offline/i.test(message)) return 'That account is not LIVE right now. Start the LIVE on TikTok, then reconnect.';
     if (/signature|api key|euler|premium/i.test(message)) return 'TikTok refused the connection (signing). The unofficial connector may need an update, or TikTok changed its systems.';
     if (/invalid|username/i.test(message)) return 'That username is not valid.';
@@ -330,6 +428,8 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
   async function disconnect({ silent = false } = {}) {
     wanted = false;
     clearRetry();
+    clearInterval(silentTimer);
+    silentTimer = null;
     const c = client;
     client = null;
     if (c) {
@@ -337,6 +437,13 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
         await c.disconnect();
       } catch (err) {
         logger.debug('tiktok', 'disconnect threw', { error: String(err && err.message) });
+      }
+      // Listeners on a discarded client would otherwise keep firing into the new
+      // one (a double retry after a reconnect).
+      try {
+        c.removeAllListeners?.();
+      } catch {
+        /* not an emitter */
       }
     }
     // An explicit Disconnect is the operator saying "stop remembering this LIVE".
@@ -349,7 +456,20 @@ export function createTikTokSource({ config, onEvent, onStatus, clientFactory } 
   }
 
   function status() {
-    return { ...state, retries };
+    return {
+      ...state,
+      retries,
+      silence: silenceFor(),
+      trace: { ...trace, types: { ...trace.types } },
+      // Never the secrets themselves, only whether they are set.
+      auth: { cookie: !!config.tiktok.sessionId, signKey: !!config.tiktok.signApiKey },
+    };
+  }
+
+  function silenceFor() {
+    if (state.status === 'offline') return 0;
+    const since = state.lastEventAt || state.since;
+    return since ? Math.max(0, Math.round((Date.now() - since) / 1000)) : 0;
   }
 
   return { connect, disconnect, status, mapEvent, _setClientForTest: (c) => (client = c) };

@@ -49,6 +49,19 @@ if (savedLlm) {
   };
 }
 const llm = createLlm({ config, onChange: (next) => writeRuntime('llm', next) });
+// A TikTok session cookie or a sign-server key the operator pasted into the panel.
+// TikTok limits anonymous connections more and more; without one of these the
+// socket can open and then deliver nothing at all.
+const savedAuth = readRuntime('tiktok-auth');
+if (savedAuth) {
+  config.tiktok = {
+    ...config.tiktok,
+    sessionId: savedAuth.sessionId || config.tiktok.sessionId,
+    ttTargetIdc: savedAuth.ttTargetIdc || config.tiktok.ttTargetIdc,
+    signApiKey: savedAuth.signApiKey || config.tiktok.signApiKey,
+  };
+}
+
 const game = createGame({ config, tts, llm, broadcast });
 
 const tiktok = createTikTokSource({
@@ -58,13 +71,27 @@ const tiktok = createTikTokSource({
     if (!result.ok) logger.debug('tiktok', 'event ignored', result);
   },
   onStatus: (status) => {
+    // "silent" is still an open connection: say connected, but keep the warning in
+    // the message so the panel can explain why nothing is happening.
+    const state =
+      status.status === 'connected' || status.status === 'silent'
+        ? 'connected'
+        : status.status === 'connecting' || status.status === 'reconnecting'
+          ? 'connecting'
+          : status.status === 'error'
+            ? 'error'
+            : 'offline';
     game.setConnector({
-      connector: status.status === 'connected' ? 'connected' : status.status === 'connecting' || status.status === 'reconnecting' ? 'connecting' : status.status === 'error' ? 'error' : 'offline',
+      connector: state,
       username: status.username || '',
       message: status.message || '',
       since: status.since || null,
       roomId: status.roomId || null,
       retries: status.retries || 0,
+      events: status.events || 0,
+      silence: status.silence || 0,
+      trace: status.trace || null,
+      auth: status.auth || null,
     });
   },
 });
@@ -171,6 +198,32 @@ app.post('/api/admin/connect', requireAdmin, async (req, res) => {
 app.post('/api/admin/disconnect', requireAdmin, async (req, res) => {
   await tiktok.disconnect();
   res.json({ ok: true, status: tiktok.status() });
+});
+
+// TikTok credentials, pasted from the phone. A session cookie (sessionId +
+// ttTargetIdc) or a sign-server API key makes the connector read the full room
+// feed instead of the limited anonymous one.
+app.post('/api/admin/tiktok-auth', requireAdmin, async (req, res) => {
+  const sessionId = String(req.body?.sessionId || '').trim();
+  const ttTargetIdc = String(req.body?.ttTargetIdc || '').trim();
+  const signApiKey = String(req.body?.signApiKey || '').trim();
+  if (sessionId && !/^[A-Za-z0-9%._-]{16,300}$/.test(sessionId)) {
+    return res.status(400).json({ ok: false, error: 'bad_session_id' });
+  }
+  if (ttTargetIdc && !/^[A-Za-z0-9]{1,16}$/.test(ttTargetIdc)) {
+    return res.status(400).json({ ok: false, error: 'bad_tt_target_idc' });
+  }
+  if (signApiKey && !/^[A-Za-z0-9._-]{8,200}$/.test(signApiKey)) {
+    return res.status(400).json({ ok: false, error: 'bad_sign_key' });
+  }
+  const saved = { sessionId, ttTargetIdc, signApiKey };
+  writeRuntime('tiktok-auth', saved);
+  config.tiktok = { ...config.tiktok, ...saved };
+  logger.info('tiktok', 'credentials saved from the panel', {
+    cookie: !!sessionId,
+    signKey: !!signApiKey,
+  });
+  res.json({ ok: true, hasCookie: !!sessionId, hasSignKey: !!signApiKey });
 });
 
 app.post('/api/admin/settings', requireAdmin, (req, res) => {

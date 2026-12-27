@@ -68,14 +68,16 @@ a working default; the game starts with no `.env` at all.
 | `TIKTOK_USERNAME` | empty | Prefill / auto-connect username |
 | `TIKTOK_AUTO_CONNECT` | `0` | `1` connects on boot to `TIKTOK_USERNAME` |
 | `TIKTOK_RESUME` | `1` | Reconnect the last LIVE after a restart/deploy (saved session younger than 6 h). An explicit Disconnect forgets it |
-| `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie for flows that need a signed-in session |
+| `TIKTOK_SESSION_ID` | empty | Optional `sessionid` cookie from your own TikTok browser session. Sets `authenticateWs`, so the socket carries the session instead of the anonymous one |
 | `TIKTOK_TT_TARGET_IDC` | empty | Companion value for that session cookie |
 | `TIKTOK_SIGN_API_KEY` | empty | Optional signing-provider key for the connector v2.6. Empty uses its bundled path; if you add a provider it may be paid (your choice, never required by this project) |
 | `TIKTOK_RETRY_MS` | `8000` | Base reconnect delay (grows with attempts) |
+| `TIKTOK_SILENCE_MS` | `60000` | Connected but nothing received for this long is reported as "silent" in the panel |
+| `TIKTOK_SILENCE_CHECK_MS` | `15000` | How often that silence is checked |
 | `COMMENT_GAP_MS` | `1500` | Minimum gap between two comment answers while chat is busy (he answers at once when the stage is quiet) |
 | `COMMENT_BATCH_MS` | `350` | A burst of comments gets this long to arrive, so Santa answers one of them, not the first |
-| `COMMENT_STALE_MS` | `45000` | A comment older than this is dropped instead of answered late |
-| `COMMENT_BUFFER_MAX` | `60` | Memory cap for the waiting comments |
+| `COMMENT_STALE_MS` | `300000` | A comment older than this is dropped instead of read five minutes late (every comment is read, in order) |
+| `COMMENT_BUFFER_MAX` | `300` | Memory cap for the waiting comments |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
 | `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
 | `TTS_RATE` | `-8%` | Slightly slower than normal |
@@ -231,3 +233,20 @@ persistent disk keeps whatever the operator set last.
 What it changes: questions, statements and small talk are answered by the model,
 in English, with the viewer's facts and the previous line in context. Every answer is still filtered (profanity, links, out-of-character
 text), and the built-in brain speaks whenever the model is slow, down or rejected.
+
+## "Connected, but nothing happens"
+
+The panel shows the truth line under the status: socket frames, decoded messages,
+event types and how many events reached Santa. Read it before changing anything.
+
+- **Frames 0 after a minute.** TikTok opened the socket and sends nothing. This is
+  the anonymous feed being limited. Fix: paste a `sessionid` cookie from your own
+  logged-in TikTok browser session in the panel (TikTok LIVE card → "Nothing is
+  arriving?"), or a sign-provider key, then press Connect again. Both are free to
+  try and are stored next to the TTS cache.
+- **Frames counting, decoded 0.** TikTok changed the message format and the
+  library cannot read it. Try the daily update of `tiktok-live-connector`; until
+  then this project cannot do more than name the problem.
+- **Decoded counting, "sent to Santa" 0.** The messages arrive with a shape the
+  mapper does not know. The log lines "decoded message type" name exactly which
+  type is missing from `mapEvent()` in `server/tiktok.js`.

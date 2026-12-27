@@ -81,9 +81,9 @@ export const config = {
   crowdLines: /^(1|true|yes)$/i.test(env.CROWD_LINES || ''),
   commentGapMs: num(env.COMMENT_GAP_MS || env.COMMENT_WINDOW_MS, 1500),
   commentBatchMs: num(env.COMMENT_BATCH_MS, 350),
-  commentStaleMs: num(env.COMMENT_STALE_MS, 45000),
-  commentBufferMax: num(env.COMMENT_BUFFER_MAX, 60),
-  perViewerChatCooldownMs: num(env.PER_VIEWER_CHAT_COOLDOWN_MS, 22000),
+  commentStaleMs: num(env.COMMENT_STALE_MS, 5 * 60 * 1000),
+  commentBufferMax: num(env.COMMENT_BUFFER_MAX, 300),
+  perViewerChatCooldownMs: num(env.PER_VIEWER_CHAT_COOLDOWN_MS, 4000),
   // Santa only reacts: comments, likes and gifts. Unprompted lines are off by
   // default so he never looks like a greeting machine; both can be re-enabled
   // here, in .env, or live from the operator panel.
@@ -122,6 +122,10 @@ export const config = {
     signApiKey: env.TIKTOK_SIGN_API_KEY || '',
     // Reconnect backoff (ms)
     retryMs: num(env.TIKTOK_RETRY_MS, 8000),
+    // A connection that receives nothing for this long is reported as "silent"
+    // instead of looking healthy. Checked every silenceCheckMs.
+    silenceMs: num(env.TIKTOK_SILENCE_MS, 60000),
+    silenceCheckMs: num(env.TIKTOK_SILENCE_CHECK_MS, 15000),
   },
   // Development helpers. Simulated events are disabled unless explicitly enabled,
   // and the UI always labels them "TEST".

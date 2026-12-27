@@ -201,6 +201,36 @@ test('admin login, settings and gesture endpoints work', async () => {
   await api('/api/admin/settings', { method: 'POST', body: { lipSync: true, volume: 0.9, rate: 1 }, token });
 });
 
+test('a TikTok cookie or sign key can be saved from the panel and is validated', async () => {
+  const { config } = await import('../server/config.js');
+  const token = config.adminToken;
+
+  // Bad shapes are refused, so a pasted web page never becomes a cookie.
+  const badSession = await api('/api/admin/tiktok-auth', { method: 'POST', body: { sessionId: 'not a cookie!' }, token });
+  assert.equal(badSession.status, 400);
+  const badIdc = await api('/api/admin/tiktok-auth', { method: 'POST', body: { sessionId: 'a'.repeat(32), ttTargetIdc: 'us east!' }, token });
+  assert.equal(badIdc.status, 400);
+  const badKey = await api('/api/admin/tiktok-auth', { method: 'POST', body: { signApiKey: 'no' }, token });
+  assert.equal(badKey.status, 400);
+
+  const ok = await (await api('/api/admin/tiktok-auth', {
+    method: 'POST',
+    body: { sessionId: 'b'.repeat(32), ttTargetIdc: 'useast1a', signApiKey: 'euler_test_key_1' },
+    token,
+  })).json();
+  assert.equal(ok.ok, true);
+  assert.equal(ok.hasCookie, true);
+  assert.equal(ok.hasSignKey, true);
+  // The running config is updated, so the next Connect uses it without a redeploy.
+  assert.equal(config.tiktok.sessionId, 'b'.repeat(32));
+  assert.equal(config.tiktok.ttTargetIdc, 'useast1a');
+  assert.equal(config.tiktok.signApiKey, 'euler_test_key_1');
+
+  // Leave the process as we found it.
+  await api('/api/admin/tiktok-auth', { method: 'POST', body: {}, token });
+  assert.equal(config.tiktok.sessionId, '');
+});
+
 test('test dialogue, test events, emergency stop and clear memory all do real work', async () => {
   const { config } = await import('../server/config.js');
   const token = config.adminToken;
