@@ -201,7 +201,7 @@ function renderState() {
   // Two brains: the built-in one always runs, the model is the upgrade.
   const brainLine = llm.enabled
     ? `Conversation: ${llm.provider || 'model'} “${llm.model}” answers questions, statements and small talk; every line is filtered before it is spoken, and the built-in brain speaks whenever the model is slow.`
-    : 'Conversation: built-in Santa brain. For real conversational AI, set LLM_PROVIDER=groq (free key from console.groq.com) and LLM_API_KEY in the host environment, then redeploy — no paid API required.';
+    : 'Conversation: built-in Santa brain. To hand him a real model, paste a free Groq key in the Conversation AI card below — no redeploy needed.';
   $('ttsHint').textContent = `${voiceLine} ${brainLine}`;
   $('testPanel').hidden = !state.simulation;
 }

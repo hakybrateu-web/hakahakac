@@ -4,6 +4,16 @@ import { createGame, normalizeEvent } from '../server/game.js';
 import { config as baseConfig } from '../server/config.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// Poll instead of sleeping a fixed time: the suites run in parallel, so a machine
+// under load can take longer than the timer the assertion assumed.
+async function waitFor(check, ms = 2000, step = 25) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    if (check()) return true;
+    await wait(step);
+  }
+  return check();
+}
 const speaks = (sent) => sent.filter((m) => m.t === 'speak').map((m) => m.data);
 
 function makeGame(overrides = {}) {
@@ -364,14 +374,14 @@ test('only comments and gifts are ever spoken', async () => {
   assert.equal(speaks(sent).length, 0, 'non-comment events must stay silent');
 
   game.ingest({ type: 'chat', user, text: 'how old are you santa?' });
-  await wait(120);
+  await waitFor(() => speaks(sent).length >= 1);
   assert.equal(speaks(sent).length, 1, 'a question gets an answer');
   assert.match(speaks(sent)[0].text, /old|age|seventeen|boots|calendar|cane/i);
   // The stage confirms the end of a line; without it the queue would wait.
   game.endSpeech(speaks(sent)[0].id);
 
   game.ingest({ type: 'gift', user: { uniqueId: 'giver', nickname: 'Giver' }, giftName: 'Rose', count: 1, coins: 5 });
-  await wait(400);
+  await waitFor(() => speaks(sent).some((line) => /Rose/.test(line.text)));
   const said = speaks(sent);
   assert.ok(said.length >= 2, `a gift gets a thank you, spoke: ${JSON.stringify(said.map((s) => s.text))}`);
   assert.ok(said.some((line) => /Rose/.test(line.text)), 'the thank you names the gift');
