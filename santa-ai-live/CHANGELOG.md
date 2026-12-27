@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.2 — the panel points at itself
+
+- The voice line in *Show controls* no longer tells the operator to set
+  `LLM_PROVIDER` in the host dashboard; it points at the **Conversation AI**
+  card right below it, which is where the key belongs now.
+- Fixed a flaky test (the gift thank-you assertion slept a fixed 400 ms while the
+  suites run in parallel; it now polls up to 2 s). Three full runs in a row:
+  142/142.
+
 ## 1.5.1 — set the AI from the panel
 
 - **The conversation model can be configured in the operator panel.** New
