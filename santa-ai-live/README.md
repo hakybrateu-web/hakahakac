@@ -101,21 +101,16 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   never spoken, and there are no idle or unprompted lines. A comment that has no
   question and no recognisable subject is left alone rather than answered with
   filler.
-- **He reads the comment.** `server/understanding.js` detects the language
-  (English, Serbian/Bosnian/Croatian, Spanish), the question shape
+- **He reads the comment.** `server/understanding.js` reads the question shape
   (what/where/when/why/how/yes-no) and the subject from a 22-topic knowledge base
   (reindeer, presents, food, the sleigh, chimneys, the beard, school, family …).
   The answer is built for that subject, can echo the viewer's own word ("pizza?"),
   and asks a follow-up about the same thing. A question outside the workshop gets
   an honest "I do not know" that quotes the question back, instead of a random
   Christmas line.
-- **He answers in the language of the comment.** A Serbian comment gets a Serbian
-  reply with Serbian pools (`server/serbian.js`) and the Serbian neural voice
-  `sr-RS-NicholasNeural`; an English comment gets an English reply and
-  `en-GB-RyanNeural`. The language follows the comment word for word — no
-  English sentence after a Serbian opener. If the server voice is unavailable the
-  browser speaks the line with a voice for that language (on Android, a RHVoice
-  Serbian voice is used automatically when installed).
+- **One language: English.** Every letter is read and answered in English, whatever
+  language the viewer writes in. He may quote the viewer's own words back, but the
+  reply is always English, and so is the voice.
 - Emergency stop, clear memory, AI on/off, voice on/off, volume, speed and voice
   selection, all live from the admin panel.
 - Session memory per viewer (returning viewer, last topic, counts) with a visible,

@@ -1,19 +1,19 @@
-# Santa AI Live 1.7.0 — full suite
-# node v22.22.3 on 2026-12-27 14:12 UTC
+# Santa AI Live 1.8.0 — full suite
+# node v22.22.3 on 2026-12-27 14:28 UTC
 # command: npm test
 
 TAP version 13
 # Subtest: open mode lets anyone act as the operator
 ok 1 - open mode lets anyone act as the operator
   ---
-  duration_ms: 0.82587
+  duration_ms: 1.304133
   type: 'test'
   ...
 # Subtest: a configured password is required and compared exactly
 ok 2 - a configured password is required and compared exactly
   ---
 
-# tests 150
-# pass 150
+# tests 145
+# pass 145
 # fail 0
-# duration_ms 56519.263711
+# duration_ms 56291.420939

@@ -263,9 +263,9 @@ app.post('/api/admin/llm/test', requireAdmin, async (req, res) => {
   if (!llm.enabled) return res.status(400).json({ ok: false, error: 'llm_disabled' });
   if (!limit('llm-test:' + (req.ip || 'unknown'), 6, 60000)) return res.status(429).json({ ok: false, error: 'too_many_requests' });
   const answer = await llm.reply({
-    text: String(req.body?.text || 'Zdravo! Reci mi nešto lepo.').slice(0, 200),
+    text: String(req.body?.text || 'Hello! Tell me something nice.').slice(0, 200),
     name: 'Test',
-    lang: 'sr',
+    lang: 'en',
   });
   if (!answer) return res.json({ ok: false, error: llm.status().lastError || 'no_answer', llm: llm.status() });
   res.json({ ok: true, answer, llm: llm.status() });
@@ -288,11 +288,11 @@ function fallbackAvatar(name) {
 app.get('/api/voice-test', async (req, res) => {
   const ip = req.ip || 'unknown';
   if (!limit('voice-test:' + ip, 10, 60000)) return res.status(429).json({ ok: false, error: 'too_many_requests' });
-  const lang = req.query.lang === 'sr' ? 'sr' : 'en';
+  const lang = 'en';
   try {
-    // ?lang=sr checks the Serbian voice, so a deployment can prove that Serbian
+    // One language only: the endpoint always tests the Santa voice.
     // lines are really spoken by sr-RS-NicholasNeural and not by the English one.
-    const text = lang === 'sr' ? 'Zdravo! Ho ho ho, evo mene, deda Mraz.' : 'Ho ho ho! Testing, one, two, three.';
+    const text = 'Ho ho ho! Testing, one, two, three.';
     const entry = await tts.synthesize(text, { lang });
     if (!entry) return res.json({ ok: true, voice: false, lang, tts: tts.status() });
     res.json({

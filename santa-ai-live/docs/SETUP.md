@@ -78,7 +78,6 @@ a working default; the game starts with no `.env` at all.
 | `COMMENT_BUFFER_MAX` | `60` | Memory cap for the waiting comments |
 | `TTS_ENGINE` | `auto` | `auto` / `edge` / `browser` / `off` |
 | `TTS_VOICE` | `en-GB-RyanNeural` | Any Edge neural voice; Ryan is the deep warm male |
-| `TTS_VOICE_SR` | `sr-RS-NicholasNeural` | Voice for Serbian replies. Serbian has two Edge voices: `sr-RS-NicholasNeural` (male) and `sr-RS-SophieNeural` (female) |
 | `TTS_RATE` | `-8%` | Slightly slower than normal |
 | `TTS_PITCH` | `-12Hz` | Lower pitch for a Santa timbre |
 | `TTS_TIMEOUT_MS` | `12000` | Per-line synthesis timeout |
@@ -199,7 +198,7 @@ No redeploy, no host dashboard, works on a phone.
    - Google AI Studio — https://aistudio.google.com/apikey
 2. Open `https://<your-app>/admin` (on Render: `https://hakahakac.onrender.com/admin`).
 3. In the **Conversation AI** card: pick the provider, paste the key, press **Save**.
-   Press **Test the AI** — it should answer in Serbian. Done; he now thinks with
+   Press **Test the AI** — it should answer in character. Done; he now thinks with
    the model and speaks every line through the same voice and filter as before.
 4. Turn it off any time with **Turn off** — the built-in brain takes over again.
 
@@ -230,6 +229,5 @@ A saved panel choice wins over the environment, so a redeploy on a host with a
 persistent disk keeps whatever the operator set last.
 
 What it changes: questions, statements and small talk are answered by the model,
-in the language of the comment, with the viewer's facts and the previous line in
-context. Every answer is still filtered (profanity, links, out-of-character
+in English, with the viewer's facts and the previous line in context. Every answer is still filtered (profanity, links, out-of-character
 text), and the built-in brain speaks whenever the model is slow, down or rejected.

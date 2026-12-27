@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.8.0 — English only
+
+Serbian was half-working and the mixed output was the bug, so the whole second
+language is gone.
+
+- **`server/serbian.js` deleted** (433 lines of Serbian pools: greetings, topics,
+  gifts, statements, emoji, letters, courtesy lines).
+- Every line is English now: the letter reading, the answer, gift thank-yous and
+  the crowd line. `lang` is always `en`.
+- `server/understanding.js` lost the Serbian detector, the Serbian keyword
+  patterns (topics, questions, social cues), the Serbian stopwords and the
+  Serbian insult cues. A comment written in another language is read and
+  answered in English - he may still quote the viewer's own words back, because
+  that is what reading a letter means.
+- The Serbian voice is gone: no `sr-RS-NicholasNeural`, no `TTS_VOICE_SR`, no
+  per-language voice picking on the stage - one English voice end to end.
+- The model prompt says "always answer in English", with no Serbian instruction.
+- `?lang=sr` on the voice test now just tests the Santa voice (`lang: "en"`).
+- Docs, `.env.example` and the test suite follow: `tests/language.test.js`
+  removed, Serbian assertions replaced with English-only ones, and two new tests
+  prove another language gets an English answer and no Serbian leaks into a line.
+
+Tests: **145 pass**.
 ## 1.7.0 — comments become letters, and silence is a feature
 
 The stream now runs on letters instead of a chat column.

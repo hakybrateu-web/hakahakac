@@ -5,7 +5,6 @@
 import * as L from './lines.js';
 import { speakable } from './moderation.js';
 import { analyzeComment, classify, topicById, quoteSnippet } from './understanding.js';
-import { serbianForTopic, SOCIAL_SR, SELF_SR, UNKNOWN_SR, GIFTS_SR, SAFE_SR, FOLLOW_UP_QUESTIONS_SR, STATEMENT_SR, EMOJI_SR, GIFT_ASK_SR, LETTER_SR, srNumberWord } from './serbian.js';
 
 export { classify };
 
@@ -98,7 +97,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     return Number.isInteger(n) && n >= 0 && n <= 12 ? NUMBERS[n] : String(value);
   }
 
-  // Serbian replies live in server/serbian.js; these are the English pools.
+  // English pools. The show speaks one language only.
   const FOLLOWASK = [
     'I would if I could, {name}, but these mittens are terrible for tapping. You follow the workshop, and I shall follow you in spirit.',
     'Ho ho, I do not have a phone, {name}. I have a sleigh. Consider yourself followed in the old fashioned way.',
@@ -115,17 +114,9 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     'I see you all. One at a time, or my beard will fall off from the talking.',
     'This is the busiest workshop has been all week. Keep them coming.',
   ];
-  const CROWD_SR = [
-    'Ho ho, chat se večeras kreće brže od sanki. Čitam sve.',
-    'Toliko vas je odjednom! Vilenjaci ne mogu da postignu, a samo pišu imena.',
-    'Vidim vas sve. Polako, jedno po jedno, inače će mi brada otpasti od priče.',
-    'Ovako živo nije bilo cele nedelje. Samo nastavite.',
-  ];
-
-  /** A line for a room full of comments, in the room's language. */
-  function crowdLine(lang = 'en') {
-    const pool = lang === 'sr' ? CROWD_SR : CROWD_EN;
-    return { text: speakable(pick(pool, {}), config?.maxLineChars ?? 240, { lang }), lang, mood: 'cheerful', gesture: 'talk', priority: 80 };
+  /** A line for a room full of comments. */
+  function crowdLine() {
+    return { text: speakable(pick(CROWD_EN, {}), config?.maxLineChars ?? 240, { lang: 'en' }), lang: 'en', mood: 'cheerful', gesture: 'talk', priority: 80 };
   }
 
   // Santa reads the letter aloud before he answers it: that is the format now.
@@ -190,21 +181,10 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
   // talks only when there is a comment to answer or a gift to thank.
   function forEvent(kind, viewer, payload = {}, opts = {}) {
     if (kind !== 'gift') return null;
-    const lang = viewer?.memory?.lang === 'sr' ? 'sr' : 'en';
+    const lang = 'en';
     const ctx = { name: friendlyName(viewer?.sayName || viewer?.displayName || 'friend'), gift: payload.giftName || 'gift', count: payload.count || 1, coins: payload.coins || 0 };
     const busy = !!opts.busy;
     const withAsk = (core, asks) => (chance(0.22) ? `${core} ${pick(asks, ctx)}` : core);
-    if (lang === 'sr') {
-      const streak = ctx.count > 1 && (!busy || ctx.coins >= 100);
-      const pool = streak ? GIFTS_SR.streak : ctx.coins >= 100 || ctx.count >= 20 ? GIFTS_SR.big : ctx.coins >= 10 ? GIFTS_SR.mid : GIFTS_SR.small;
-      return {
-        text: speakable(withAsk(pick(pool, ctx), GIFT_ASK_SR), config?.maxLineChars, { lang }),
-        lang,
-        mood: streak || ctx.coins >= 100 ? 'excited' : 'grateful',
-        gesture: streak || ctx.coins >= 100 ? 'celebrate' : 'thank',
-        priority: streak ? 96 : ctx.coins >= 100 ? 94 : 88,
-      };
-    }
     if (ctx.count > 1 && (!busy || ctx.coins >= 100)) {
       return { text: speakable(withAsk(pick(L.GIFT_STREAK, ctx), L.GIFT_ASK), config?.maxLineChars, { lang }), lang, mood: 'excited', gesture: 'celebrate', priority: 96 };
     }
@@ -249,16 +229,15 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     const name = friendlyName(viewer.sayName || viewer.displayName || 'friend');
     const ctx = { name, now: new Date(now()) };
     const a = analyzeComment(text);
-    const sr = a.lang === 'sr' || ((a.kind === 'emoji' || a.social === 'laugh') && viewer?.memory?.lang === 'sr');
-    const lang = sr ? 'sr' : 'en';
-    const social = (key) => (sr ? SOCIAL_SR[key] : EN_SOCIAL[key] || L.RUDE);
+    const lang = 'en';
+    const social = (key) => EN_SOCIAL[key] || L.RUDE;
     const reply = (core, opts = {}) => chatReply(viewer, core, { ...opts, lang });
 
     if (!meta.safeOnly && !a.social && !a.topics.length && !a.statedName && !a.statedAge && !a.meaningful && a.kind !== 'emoji') {
       return null;
     }
     if (meta.safeOnly) {
-      return reply(pick(sr ? SAFE_SR : L.SAFE_TOPIC, ctx), { mood: 'thoughtful', gesture: 'think', priority: 64, askChance: 0 });
+      return reply(pick(L.SAFE_TOPIC, ctx), { mood: 'thoughtful', gesture: 'think', priority: 64, askChance: 0 });
     }
     if (meta.noRepeat || a.social === 'rude') {
       return reply(pick(social('rude'), ctx), { mood: 'playful', gesture: 'talk', priority: 62, askChance: 0 });
@@ -291,24 +270,22 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
 
     // 1b. A viewer introducing themselves is worth an answer, by name.
     if (a.statedName) {
-      const pool = sr ? SELF_SR.name : SELF_NAME;
+      const pool = SELF_NAME;
       return reply(pick(pool, { ...ctx, statedName: a.statedName }), { mood: 'cheerful', gesture: 'wave', priority: 66, askChance: 0 });
     }
     if (a.statedAge) {
-      const pool = sr ? SELF_SR.age : SELF_AGE;
-      const years = sr ? srNumberWord(a.statedAge) : numberWord(a.statedAge);
+      const pool = SELF_AGE;
+      const years = numberWord(a.statedAge);
       return reply(pick(pool, { ...ctx, years }), { mood: 'warm', gesture: 'talk', priority: 64, askChance: 0 });
     }
 
     // 2. A subject Santa knows: answer about that subject, in the right language.
     const topic = topicById(a.topics[0]);
     if (topic) {
-      const srTopic = serbianForTopic(topic.id);
-      const pool = sr ? srTopic.answers : topic.answers;
-      const asks = sr ? srTopic.follow : topic.askBack;
+      const pool = topic.answers;
+      const asks = topic.askBack;
       // Echo only a single concrete English word in a yes/no question.
       const mayEcho =
-        !sr &&
         a.questionType === 'yesno' &&
         topic.echo?.length &&
         /^[a-z-]{3,}$/i.test(a.match || '') &&
@@ -324,12 +301,12 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     // gibberish, so those are left alone instead.
     if (a.isQuestion && a.quotable && a.words >= 3 && a.keyword) {
       const quote = quoteSnippet(text);
-      const pool = sr ? UNKNOWN_SR : UNKNOWN_QUESTION;
+      const pool = UNKNOWN_QUESTION;
       return reply(pick(pool, { name, quote }), {
         mood: 'thoughtful',
         gesture: 'think',
         priority: 70,
-        ask: pick(sr ? FOLLOW_UP_QUESTIONS_SR : L.FOLLOW_UP_QUESTIONS, ctx),
+        ask: pick(L.FOLLOW_UP_QUESTIONS, ctx),
         askChance: 0.18,
       });
     }
@@ -338,7 +315,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
     // Only comments with no readable content at all stay silent.
     if (a.meaningful) {
       const quote = a.quotable && a.words >= 3 ? quoteSnippet(text) : null;
-      const base = sr ? STATEMENT_SR : STATEMENT_EN;
+      const base = STATEMENT_EN;
       const pool = quote ? base : base.filter((line) => !line.includes('{quote}'));
       return reply(pick(pool, { ...ctx, quote: quote || '' }), {
         mood: 'cheerful',
@@ -348,7 +325,7 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
       });
     }
     if (a.kind === 'emoji') {
-      return reply(pick(sr ? EMOJI_SR : EMOJI_EN, ctx), { mood: 'warm', gesture: 'heart', priority: 52, askChance: 0 });
+      return reply(pick(EMOJI_EN, ctx), { mood: 'warm', gesture: 'heart', priority: 52, askChance: 0 });
     }
     return null;
   }
@@ -366,12 +343,11 @@ export function createDialogue({ config, random = Math.random, now = () => Date.
       .trim();
     if (clean.replace(/[^\p{L}\p{N}]/gu, '').length < 2) return null;
     const short = clean.length > 110 ? `${clean.slice(0, 107).replace(/[\s,.;:]+$/, '')}…` : clean;
-    const pool = lang === 'sr' ? LETTER_SR : LETTER;
-    const text = pick(pool, { name, quote: short });
+    const text = pick(LETTER, { name, quote: short });
     if (!text) return null;
     return {
-      text: speakable(text, config?.maxLineChars ?? 240, { lang }),
-      lang,
+      text: speakable(text, config?.maxLineChars ?? 240, { lang: 'en' }),
+      lang: 'en',
       mood: 'warm',
       gesture: 'talk',
       priority,

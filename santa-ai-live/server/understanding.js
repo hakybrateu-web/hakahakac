@@ -7,40 +7,39 @@
 
 const SOCIAL_RULES = [
   ['laugh', /\b(?:lol|lmao|lmfao|rofl|haha+|hehe+|hh+h?|kkk+|ahah\w*|hahah\w*|smeh|smejem se|smesno mi je)\b/i],
-  ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|kako si|kako ste|kako si danas|what'?s up|sup|sta radis|šta radiš|what are you doing)\b/i],
-  ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|glup\w*|budala|kreten\w*|mamlaz|sram te|ruzan|ružan|mrzim te|bled si|bleda si|bledo|smrdi\w*|seljak|seljacino|seljačino|majmun\w*|magar\w*|konj\w*|picka|pička|kurac|jebem|jebo|sranje|govno|govna|mars|mrs|gubi se|nosi se|cuti|ćuti|lazov|lažov|prevarant|smece|smeće|debil\w*|idiot\w*)\b/i],
-  ['love', /\b(?:i love you|love u|ily|volim te|te quiero|volim vass?)\b/i],
-  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|najja[cč]i|super si|dobar si|car si|care|legendo|kralju|svaka [cč]ast|respect|bravo)\b/i],
-  ['thanks', /\b(?:thank you|thanks|thx|hvala|gracias|obrigado|fala)\b/i],
-  ['goodbye', /\b(?:bye|goodbye|good night|goodnight|see you|later|gn|laku noc|laku noć|dovi[dđ]enja|dovidjenja|vidimo se)\b/i],
-  ['greet', /\b(?:hi+|hey+|hello+|yo|zdravo|cao|ćao|hola|merhaba|ciao|bonjour|salam|selam|dobar dan|dobro vece|dobro veče|dobro jutro|good (?:morning|evening|afternoon)|merry christmas|sretan bozic|srecan bozic|srećan božić)\b/i],
-  ['wish', /\b(?:i want|i wish|can i (?:have|get)|give me|my present|my gift|for christmas i|zelim|želim|hocu|hoću)\b/i],
+  ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|what'?s up|sup|what are you doing)\b/i],
+  ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|bledo|smrdi\w*|seljak|seljacino|majmun\w*|magar\w*|konj\w*|picka|kurac|jebem|jebo|sranje|govno|govna|mars|mrs|cuti|lazov|prevarant|smece|debil\w*|idiot\w*)\b/i],
+  ['love', /\b(?:i love you|love u|ily|te quiero)\b/i],
+  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|care|legendo|kralju|respect|bravo)\b/i],
+  ['thanks', /\b(?:thank you|thanks|thx|gracias|obrigado)\b/i],
+  ['goodbye', /\b(?:bye|goodbye|good night|goodnight|see you|later|gn)\b/i],
+  ['greet', /\b(?:hi+|hey+|hello+|yo|hola|merhaba|ciao|bonjour|salam|selam|good (?:morning|evening|afternoon)|merry christmas)\b/i],
+  ['wish', /\b(?:i want|i wish|can i (?:have|get)|give me|my present|my gift|for christmas i)\b/i],
   ['language', /\b(?:speak (?:spanish|serbian|german|french|italian|turkish|portuguese)|merry christmas in|another language)\b/i],
-  ['joke', /\b(?:jokes?|funny|make me laugh|something funny|vic|smesno|nasmej)\b/i],
+  ['joke', /\b(?:jokes?|funny|make me laugh|something funny|nasmej)\b/i],
   ['song', /\b(?:sing|song|carol|music|jingle bells|silent night|pesm\w*|peva\w*|zapeva\w*|otpeva\w*|muzika)\b/i],
   ['followask', /\b(?:follow me|follow back|can you follow|follow my|zaprati)\b/i],
   ['likeask', /\b(?:like my|like this|send likes|more likes|lajkuj)\b/i],
 ];
 
 const WH_WORDS = [
-  ['why', /\b(?:why|zasto|zašto|zarem)\b/i],
+  ['why', /\bwhy\b/i],
   ['where', /\b(?:where|gde|gdje|kuda|odakle)\b/i],
   ['when', /\b(?:when|kada|kad)\b/i],
-  ['who', /\b(?:who|ko|koga)\b/i],
-  ['howmany', /\b(?:how many|how much|koliko)\b/i],
+  ['who', /\b(?:who|koga)\b/i],
+  ['howmany', /\b(?:how many|how much)\b/i],
   ['how', /\b(?:how|kako)\b/i],
   ['which', /\b(?:which|koji|koja|koje)\b/i],
-  ['what', /\b(?:what|sta|šta)\b/i],
-  ['yesno', /\b(?:do you|are you|can you|will you|have you|did you|is it|jesi li|da li|imas li|imaš li|mo[zž]e[šs])\b/i],
+  ['what', /\bwhat\b/i],
+  ['yesno', /\b(?:do you|are you|can you|will you|have you|did you|is it)\b/i],
 ];
 
 // One entry per thing viewers actually ask about. `pattern` covers English and
-// Serbian/Bosnian/Croatian spellings, because that is where this stream lives.
 export const TOPICS = [
   {
     id: 'reindeer',
     label: 'my reindeer',
-    pattern: /\b(?:reindeer|rudolph|rudolf|dasher|dancer|prancer|vixen|comet|cupid|donner|blitzen|sleigh team|irvas\w*|sobo\w*|sobov\w*)\b/i,
+    pattern: /\b(?:reindeer|rudolph|rudolf|dasher|dancer|prancer|vixen|comet|cupid|donner|blitzen|sleigh team)\b/i,
     answers: [
       'Rudolph leads, the other eight do the complaining. They eat hay, carrots and, if nobody is watching, my hat.',
       'Nine reindeer. Rudolph has the bright nose and a personality to match. Dasher is the one who never waits for the countdown.',
@@ -55,7 +54,7 @@ export const TOPICS = [
   {
     id: 'gift',
     label: 'presents',
-    pattern: /\b(?:gifts?|presents?|presents? list|what will i get|will i get|am i getting|what did you bring|poklon\w*|poklone|dobijam|dobit cu|sta si mi doneo|šta si mi doneo|doneo si mi)\b/i,
+    pattern: /\b(?:gifts?|presents?|presents? list|what will i get|will i get|am i getting|what did you bring)\b/i,
     answers: [
       'I cannot say the present out loud, that would spoil it. But I wrote your name in the good ink this year.',
       'The sleigh is loaded, the list is checked twice, and your parcel is somewhere in the middle wrapped in red.',
@@ -70,7 +69,7 @@ export const TOPICS = [
   {
     id: 'santa_real',
     label: 'whether I am real',
-    pattern: /\b(?:santa (?:is not|isn'?t|isnt|not) real|is santa real|santa realan|you (?:are|r) (?:fake|not real)|are you (?:real|fake|true)|you don'?t exist|izmi[sš]ljotina|nisi stvaran|(?:jesi li|jel|da li si) (?:stvaran|stvarna|pravi|prava)|jel si stvaran)\b/i,
+    pattern: /\b(?:santa (?:is not|isn'?t|isnt|not) real|is santa real|you (?:are|r) (?:fake|not real)|are you (?:real|fake|true)|you don'?t exist|pravi|prava)/i,
     answers: [
       'Real enough to eat four cookies and blame the elves. Real enough is all that matters at Christmas.',
       'If I were not real, who eats the cookies you leave out? Exactly. The elves have an alibi and it is not a good one.',
@@ -83,7 +82,7 @@ export const TOPICS = [
   {
     id: 'mrs_claus',
     label: 'Mrs Claus',
-    pattern: /\b(?:mrs\.? claus|missus claus|your wife|married|zena|zenu|ženu|supruga|suprugu|ozenjen|oženjen|gospodja klaus)\b/i,
+    pattern: /\b(?:mrs\.? claus|missus claus|your wife|married|zena|supruga|suprugu|ozenjen|gospodja klaus)\b/i,
     answers: [
       'Mrs Claus runs the workshop. I am mostly the face on the sleigh and the taste tester.',
       'She does the accounts, the letters and the worrying. I do the ho ho ho.',
@@ -109,7 +108,7 @@ export const TOPICS = [
   {
     id: 'workshop',
     label: 'the North Pole',
-    pattern: /\b(?:workshop|north pole|where (?:do|are) you (?:live|from)|your home|radionica|severni pol|gde zivis|gdje zivis|odakle si|odakle ste|odakle)\b/i,
+    pattern: /\b(?:workshop|north pole|where (?:do|are) you (?:live|from)|your home)\b/i,
     answers: [
       'The North Pole. Warm inside, unreasonable outside, and the elves complain about both.',
       'My workshop sits at the North Pole, next to the sleigh park and the cocoa kitchen.',
@@ -122,7 +121,7 @@ export const TOPICS = [
   {
     id: 'age',
     label: 'my age',
-    pattern: /\b(?:how old|your age|when were you born|birthday|koliko (?:godina|imas|imaš)|(?:imas|imaš) (?:godina|godine)|godine|rodjen|rođen)\b/i,
+    pattern: /\b(?:how old|your age|when were you born|birthday)\b/i,
     answers: [
       'Seventeen hundred and something. I stopped counting when the calendars started arguing.',
       'Older than the Christmas tree tradition and slightly older than my boots.',
@@ -135,7 +134,7 @@ export const TOPICS = [
   {
     id: 'name',
     label: 'my name',
-    pattern: /\b(?:your name|who are you|what are you called|introduce yourself|call you|ko si ti|ko ste vi|kako se zoves|kako se zoveš|tvoje ime)\b/i,
+    pattern: /\b(?:your name|who are you|what are you called|introduce yourself|call you)\b/i,
     answers: [
       'Santa Claus. Father Christmas to some, Papa Noel to others, and "the beard" to the reindeer.',
       'I am Santa. This is my workshop, that is my fire, and you are my guest.',
@@ -148,7 +147,7 @@ export const TOPICS = [
   {
     id: 'naughty',
     label: 'the nice list',
-    pattern: /\b(?:naughty|nice list|good list|am i (?:good|nice|naughty)|the list|dobra lista|nesta[sš]an|dobar sam|dobar li sam)\b/i,
+    pattern: /\b(?:naughty|nice list|good list|am i (?:good|nice|naughty)|the list)\b/i,
     answers: [
       'I checked twice. You are on the nice list, the glitter is still drying.',
       'The naughty list is mostly elves who took the last cookie. You are not on it.',
@@ -162,7 +161,7 @@ export const TOPICS = [
   {
     id: 'food',
     label: 'the cookies',
-    pattern: /\b(?:cookies?|cocoa|chocolate|gingerbread|milk|candy|turkey|food|eat|jede[sš]|jedem|pije[sš]|hungry|sweets?|pizza|cake|kola[cč]\w*|keks\w*|hran\w*|slatki[sš]\w*|mleko|mlijeko|pica|poku)\b/i,
+    pattern: /\b(?:cookies?|cocoa|chocolate|gingerbread|milk|candy|turkey|food|eat|hungry|sweets?|pizza|cake|keks\w*|hran\w*|mleko|mlijeko|pica|poku)\b/i,
     answers: [
       'Cookies, cocoa with cinnamon, and gingerbread the elves pretend not to eat.',
       'I am on my fifth cookie. Quality control is important work.',
@@ -176,7 +175,7 @@ export const TOPICS = [
   {
     id: 'weather',
     label: 'the snow',
-    pattern: /\b(?:weather|snow|snowing|cold|rain|wind|freezing|sneg|snijeg|vreme|vrijeme|hladno|kisa|kiša)\b/i,
+    pattern: /\b(?:weather|snow|snowing|cold|rain|wind|freezing)\b/i,
     answers: [
       'Snowing sideways. The reindeer love it, the elves have opinions.',
       'Crisp, cold and bright here. Perfect sleigh weather.',
@@ -190,7 +189,7 @@ export const TOPICS = [
   {
     id: 'time',
     label: 'Christmas',
-    pattern: /\b(?:christmas|bozic|božić|nova godina|new year|what time|what day|what date|how many days|days (?:until|till|to) christmas|christmas eve|dolazi[sš]|dolazis|kada dolazi)\b/i,
+    pattern: /\b(?:christmas|new year|what time|what day|what date|how many days|days (?:until|till|to) christmas|christmas eve)\b/i,
     answers: [
       'Christmas is the finish line and the workshop is running at full speed.',
       'The clock in the workshop is set to Christmas, and it is always nearly midnight.',
@@ -203,7 +202,7 @@ export const TOPICS = [
   {
     id: 'toys',
     label: 'toys',
-    pattern: /\b(?:toys?|igra[cč]k\w*|doll|lego|car|bike|bicycle|bicikl|ps5|ps4|playstation|xbox|nintendo|console|robot)\b/i,
+    pattern: /\b(?:toys?|doll|lego|car|bike|bicycle|ps5|ps4|playstation|xbox|nintendo|console|robot)\b/i,
     answers: [
       'Toys are built all year: wooden, painted, and occasionally with a wheel that squeaks on purpose.',
       'The toy workshop smells of paint and sawdust. The elves say that is the smell of Christmas.',
@@ -217,7 +216,7 @@ export const TOPICS = [
   {
     id: 'animals',
     label: 'the animals',
-    pattern: /\b(?:dogs?|cats?|pets?|animals?|pas\b|psa\b|psu\b|psom\b|psi\b|mack\w*|mačk\w*|ljubim\w*)\b/i,
+    pattern: /\b(?:dogs?|cats?|pets?|animals?)\b/i,
     answers: [
       'No dogs at the North Pole. The reindeer are jealous enough already, and a dog would want to ride up front.',
       'We have reindeer, twelve elves and one very senior cat who runs the cocoa kitchen.',
@@ -231,7 +230,7 @@ export const TOPICS = [
   {
     id: 'sleigh',
     label: 'the sleigh',
-    pattern: /\b(?:sleigh|sled|saonice|sanke|sani|carriage|letis|letiš|leti\b|litanje|poleti\w*)\b/i,
+    pattern: /\b(?:sleigh|sled|carriage|leti\b|litanje|poleti\w*)\b/i,
     answers: [
       'The sleigh is red, fast, and held together with good intentions and very good bolts.',
       'It seats one Santa, nine reindeer worth of luggage, and no elves, no matter what they say.',
@@ -245,7 +244,7 @@ export const TOPICS = [
   {
     id: 'chimney',
     label: 'chimneys',
-    pattern: /\b(?:chimney|dimnjak|odzak|odžak|kamin)\b/i,
+    pattern: /\bchimney\b/i,
     answers: [
       'Chimneys are the tightest part of the job. I have lost two buttons and one hat to them.',
       'A clean chimney is a happy chimney. Tell your family I said so.',
@@ -287,7 +286,7 @@ export const TOPICS = [
   {
     id: 'letters',
     label: 'letters',
-    pattern: /\b(?:letters?|pismo|pisma|write to you|pisi ti|piši ti)\b/i,
+    pattern: /\b(?:letters?|write to you)\b/i,
     answers: [
       'I read every letter twice. The second time is for the spelling, the first is for the wish.',
       'Letters arrive in sacks, and the elves sort them by how politely they are written.',
@@ -301,7 +300,7 @@ export const TOPICS = [
   {
     id: 'magic',
     label: 'the magic',
-    pattern: /\b(?:magic|magic(?:al|ian)|magi[jč]\w*|carol\w*)\b/i,
+    pattern: /\b(?:magic|magic(?:al|ian)|carol\w*)\b/i,
     answers: [
       'The magic is mostly hard work and a very good timetable, but do not tell the children.',
       'The sleigh runs on starlight, cocoa and one very old map.',
@@ -329,7 +328,7 @@ export const TOPICS = [
   {
     id: 'school',
     label: 'school',
-    pattern: /\b(?:school|skol\w*|škol\w*|homework|domaci|domaći|class|ucenje|učenje)\b/i,
+    pattern: /\b(?:school|homework|class)\b/i,
     answers: [
       'The elves go to school too, mostly for wrapping paper and mathematics.',
       'Homework first, then the fun. That is what I tell the elves, and they sulk.',
@@ -358,7 +357,6 @@ export const TOPICS = [
 
 // Diacritics are the easy signal; most of the audience types without them, so
 // the word list matters more than the accents.
-const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|smeh|smejem|smesno|smešno|odakle|stvaran|stvarna|bracu|brata|sestru|zenu|ženu|umoran|umorna|radis|radiš|skolu|školu|letis|letiš|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta|duguje|pare|danas|sutra|veceras|večeras|momci|devojke|drugar|drugarica|brate|bre|ljudi|dobar dan|kazi mi|rekla|rekao|mislim|znas|znaš|igra|utakmic|muzik|film|serij)\b/i;
 const SPANISH_HINTS = /[ñ¿¡]|\b(?:hola|gracias|feliz|navidad|como|estas|estás|quiero|amor|bien)\b/i;
 
 const STOPWORDS = new Set([
@@ -366,16 +364,12 @@ const STOPWORDS = new Set([
   'i', 'me', 'my', 'we', 'us', 'to', 'of', 'and', 'or', 'but', 'for', 'on', 'in', 'at', 'it', 'its',
   'this', 'that', 'these', 'those', 'with', 'have', 'has', 'had', 'can', 'could', 'will', 'would',
   'should', 'what', 'why', 'how', 'when', 'where', 'who', 'which', 'please', 'santa', 'dear',
-  'je', 'sam', 'si', 'smo', 'ste', 'su', 'li', 'da', 'sta', 'šta', 'kako', 'gde', 'gdje', 'kada',
-  'zasto', 'zašto', 'volim', 'hvala', 'dobar', 'dobro', 'zdravo', 'cao', 'ćao', 'mnogo', 'bas', 'baš',
-  'ti', 'vas', 'vaš', 'se', 'na', 'u', 'i', 'a', 'o', 'za', 'od', 'do', 'po', 'iz', 'sa', 'sto', 'što',
-  'ovo', 'ono', 'to', 'ovaj', 'ova', 'ove', 'ovde', 'tu', 'tamo', 'this', 'that', 'these', 'those', 'here', 'there',
+  'this', 'that', 'these', 'those', 'here', 'there',
 ]);
 
 /** Language guess, only as good as it needs to be for a Christmas stream. */
 export function detectLanguage(text) {
   const s = String(text || '');
-  if (SERBIAN_HINTS.test(s)) return 'sr';
   if (SPANISH_HINTS.test(s)) return 'es';
   return 'en';
 }
@@ -408,7 +402,7 @@ export function quoteSnippet(text, maxWords = 7) {
  * Read a comment: language, social intent, question shape and topics.
  * `topics` is ordered most-specific first so the answer can pick the best one.
  */
-const NAME_INTRO = /\b(?:my name is|i am called|call me|ime mi je|zovem se)\s+([\p{L}][\p{L}'-]{1,24})/iu;
+const NAME_INTRO = /\b(?:my name is|i am called|call me)\s+([\p{L}][\p{L}'-]{1,24})/iu;
 const AGE_INTRO = /\b(?:i am|i'?m|im|imam)\s+(\d{1,2})\s*(?:years? old|yo|godin\w*)?\b/iu;
 
 
