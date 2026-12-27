@@ -15,6 +15,8 @@ import { createGame } from './game.js';
 import { createTts } from './tts.js';
 import { createTikTokSource, lastConnection } from './tiktok.js';
 import { createLlm } from './llm.js';
+import { LLM_PROVIDERS, providerNames } from './llm-providers.js';
+import { readRuntime, writeRuntime, clearRuntime } from './runtime-config.js';
 import { checkComment } from './moderation.js';
 
 const avatarDir = path.join(config.dataDir, 'avatar-cache');
@@ -36,7 +38,17 @@ function broadcast(message) {
 }
 
 const tts = createTts({ config });
-const llm = createLlm({ config });
+// The operator can set the model from the panel; a saved choice wins over the
+// environment so a redeploy does not silently undo it on hosts with a disk.
+const savedLlm = readRuntime('llm');
+if (savedLlm) {
+  config.llm = {
+    ...config.llm,
+    ...savedLlm,
+    enabled: savedLlm.enabled ?? config.llm.enabled,
+  };
+}
+const llm = createLlm({ config, onChange: (next) => writeRuntime('llm', next) });
 const game = createGame({ config, tts, llm, broadcast });
 
 const tiktok = createTikTokSource({
@@ -208,6 +220,47 @@ app.post('/api/admin/stop-speech', requireAdmin, (req, res) => {
 app.post('/api/admin/clear-memory', requireAdmin, (req, res) => {
   game.clearMemory();
   res.json({ ok: true });
+});
+
+app.get('/api/admin/llm', requireAdmin, (req, res) => {
+  res.json({
+    ok: true,
+    llm: llm.status(),
+    providers: providerNames().map((name) => ({
+      name,
+      label: LLM_PROVIDERS[name].label,
+      model: LLM_PROVIDERS[name].model,
+      needsKey: LLM_PROVIDERS[name].needsKey,
+      signup: LLM_PROVIDERS[name].signup,
+    })),
+    persistent: !/^(1|true|yes)$/i.test(String(process.env.RENDER || '')),
+  });
+});
+
+app.post('/api/admin/llm', requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const result = llm.configure({
+    provider: body.provider,
+    apiKey: body.apiKey,
+    model: body.model,
+    url: body.url,
+    enabled: body.enabled,
+    clearKey: !!body.clearKey,
+  });
+  if (!result.ok) return res.status(400).json(result);
+  res.json({ ok: true, llm: result.status });
+});
+
+app.post('/api/admin/llm/test', requireAdmin, async (req, res) => {
+  if (!llm.enabled) return res.status(400).json({ ok: false, error: 'llm_disabled' });
+  if (!limit('llm-test:' + (req.ip || 'unknown'), 6, 60000)) return res.status(429).json({ ok: false, error: 'too_many_requests' });
+  const answer = await llm.reply({
+    text: String(req.body?.text || 'Zdravo! Reci mi nešto lepo.').slice(0, 200),
+    name: 'Test',
+    lang: 'sr',
+  });
+  if (!answer) return res.json({ ok: false, error: llm.status().lastError || 'no_answer', llm: llm.status() });
+  res.json({ ok: true, answer, llm: llm.status() });
 });
 
 app.post('/api/admin/check-comment', requireAdmin, (req, res) => {

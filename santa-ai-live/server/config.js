@@ -1,6 +1,7 @@
 // Configuration. Everything has a sane default so the project runs with no .env at all.
 // .env is parsed by hand (no dotenv dependency); real environment variables win.
 import fs from 'node:fs';
+import { presetFor } from './llm-providers.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -40,17 +41,11 @@ function adminToken() {
 // Hosted providers all speak the OpenAI chat-completions dialect, so one client
 // serves a local model and a free hosted tier. Defaults can be overridden with
 // LLM_URL / LLM_MODEL; nothing here ships a key or a paid subscription.
-const LLM_PROVIDERS = {
-  ollama: { url: 'http://127.0.0.1:11434/v1/chat/completions', model: 'llama3.2:3b' },
-  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
-  openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
-  google: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.0-flash' },
-  custom: { url: '', model: '' },
-};
+
 
 function llmConfig(env) {
   const provider = String(env.LLM_PROVIDER || (env.LLM_API_KEY ? 'groq' : 'ollama')).toLowerCase();
-  const preset = LLM_PROVIDERS[provider] || {};
+  const preset = presetFor(provider) || {};
   const apiKey = env.LLM_API_KEY || '';
   return {
     // A hosted provider is useless without its key, so a key alone is enough to

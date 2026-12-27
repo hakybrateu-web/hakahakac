@@ -6,6 +6,7 @@
 // a small local model is not trusted to stay in character or stay polite.
 // Without it the show still answers with the curated reply library.
 import { checkComment, speakable } from './moderation.js';
+import { presetFor } from './llm-providers.js';
 import { logger } from './log.js';
 
 // A small local model can still produce an insult or a rant; Santa never does.
@@ -36,12 +37,18 @@ Language:
 - Serbian comment: answer in Serbian, Latin script, the way people speak it.
 - Any other language: answer in English.`;
 
-export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
-  const cfg = config.llm || {};
-  const enabled = !!cfg.enabled && typeof fetchImpl === 'function';
+export function createLlm({ config, fetchImpl = globalThis.fetch, onChange = null } = {}) {
+  let cfg = { ...(config.llm || {}) };
+  let enabled = !!cfg.enabled && typeof fetchImpl === 'function';
   let failures = 0;
   let lastError = null;
   let lastOk = null;
+
+  function mask(key) {
+    const value = String(key || '');
+    if (!value) return '';
+    return value.length <= 8 ? '••••' : '••••' + value.slice(-4);
+  }
 
   function status() {
     return {
@@ -50,9 +57,56 @@ export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
       url: cfg.url,
       model: cfg.model,
       hasKey: !!cfg.apiKey,
+      keyHint: mask(cfg.apiKey),
       failures,
       lastError,
       lastOk,
+    };
+  }
+
+  /**
+   * Change the model at runtime (the operator panel does this). Returns the new
+   * status, or `{ ok: false, error }` when the choice cannot work.
+   */
+  function configure(patch = {}) {
+    const next = { ...cfg };
+    const provider = patch.provider !== undefined ? String(patch.provider || '').toLowerCase() : next.provider;
+    if (!presetFor(provider)) return { ok: false, error: 'unknown_provider' };
+    if (patch.provider !== undefined) {
+      const preset = presetFor(provider);
+      next.provider = provider;
+      next.url = patch.url || preset.url;
+      next.model = patch.model || preset.model || next.model;
+    }
+    if (patch.url) next.url = String(patch.url);
+    if (patch.model) next.model = String(patch.model);
+    if (patch.apiKey !== undefined && patch.apiKey !== null && String(patch.apiKey).trim() !== '') {
+      next.apiKey = String(patch.apiKey).trim();
+    }
+    if (patch.clearKey) next.apiKey = '';
+    if (patch.enabled !== undefined) next.enabled = !!patch.enabled;
+    else if (patch.apiKey) next.enabled = true;
+    if (!next.url) return { ok: false, error: 'missing_url' };
+    const preset = presetFor(next.provider) || {};
+    if (preset.needsKey && !next.apiKey) return { ok: false, error: 'missing_key' };
+    cfg = next;
+    enabled = !!cfg.enabled && typeof fetchImpl === 'function';
+    failures = 0;
+    lastError = null;
+    if (onChange) onChange(publicConfig());
+    logger.info('llm', enabled ? `conversation model: ${cfg.provider} ${cfg.model}` : 'conversation model off');
+    return { ok: true, status: status() };
+  }
+
+  /** What is safe to store and to show (never the raw key). */
+  function publicConfig() {
+    return {
+      enabled: !!cfg.enabled,
+      provider: cfg.provider,
+      url: cfg.url,
+      model: cfg.model,
+      apiKey: cfg.apiKey || '',
+      timeoutMs: cfg.timeoutMs || 8000,
     };
   }
 
@@ -134,5 +188,5 @@ export function createLlm({ config, fetchImpl = globalThis.fetch } = {}) {
     }
   }
 
-  return { enabled, reply, status, cleanAnswer };
+  return { get enabled() { return enabled; }, reply, status, configure, cleanAnswer, publicConfig };
 }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.1 — set the AI from the panel
+
+- **The conversation model can be configured in the operator panel.** New
+  *Conversation AI* card: choose a provider (Groq / OpenRouter / Google AI Studio
+  / local Ollama / custom), paste the key, save, test. No redeploy, no host
+  dashboard, works on a phone.
+- New endpoints: `GET /api/admin/llm`, `POST /api/admin/llm`,
+  `POST /api/admin/llm/test`. Password-protected like the rest of the panel, and
+  the key is never returned — status shows only `••••1234`.
+- The choice is stored in `data/runtime-llm.json` (git-ignored). It wins over the
+  environment, so it survives restarts; on hosts with an ephemeral disk a new
+  deploy forgets it and the panel says so.
+- Provider presets moved to `server/llm-providers.js` so the panel, the server and
+  the config read one list (each entry carries its free signup link).
+- 142 tests (2 new: panel configuration round-trip without leaking the key, and
+  password protection of the new endpoints).
+
 ## 1.5.0 — he reads the room again
 
 **The ten-second window is gone.** 1.4.0 was too strict: with speech lasting 5-7 s
