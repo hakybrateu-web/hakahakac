@@ -80,19 +80,19 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
 - **A comment is a letter.** It slides onto the stage as an envelope, the flap
   opens, the note is shown with the viewer's name, and Santa reads it out loud
   before he answers it - one letter at a time, never two voices at once.
-- **Comments are read like a host reads chat.** Santa answers within about a
-  second when the stage is quiet, and never faster than `COMMENT_GAP_MS` (1.5 s)
-  while chat is busy; he finishes a line before starting the next, and comments
-  older than 45 s are dropped instead of answered late. A real question about
-  something he knows wins the slot, the freshest comment breaks ties, and a
-  viewer he just answered waits 22 s.
+- **Every comment is read, one letter after another, in the order it arrived.**
+  A short one ("ok", "nice", "gg", "hi") gets a short friendly line, a real
+  sentence gets a reaction, a question gets an answer. He finishes a line before
+  starting the next and never starts two at once; a comment only leaves the queue
+  after five minutes, so nothing is skipped while the chat is busy. A viewer he
+  just read waits 4 s, and the operator's own test comment goes first.
 - **Statements get a reaction.** A real sentence that is not a question gets an
   answer that reacts and asks for more; a laugh gets a laugh; an emoji gets a
-  warm line. Only filler (`ok`, `first`, `nice`), mash and number spam stay
-  silent. When six or more comments pile up, he answers the crowd itself, in the
-  language of the room.
+  warm line. Only mash and number spam stay
+  silent. When six or more comments pile up, he answers the crowd itself, in
+  English like everything else.
 - **No gibberish.** Numbers, keyboard mash and username-plus-digits spam are
-  shown in chat but never read back; insults get a warm comeback instead of being
+  counted but never read back; insults get a warm comeback instead of being
   repeated; only readable questions are quoted in an honest "I do not know".
 - **No repetition.** 5-7 answer variants per subject in both languages, 10-15
   lines per gift tier, and the picker never plays the same line twice in a row.

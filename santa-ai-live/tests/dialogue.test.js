@@ -173,3 +173,19 @@ test('no hand-written pool hides an empty slot', async () => {
     });
   }
 });
+
+test('every short comment gets a friendly English reply', () => {
+  const d = createDialogue({ config });
+  const names = ['Ana', 'Marko', 'Mila'];
+  for (const name of names) {
+    for (let i = 0; i < 12; i++) {
+      const line = d.lightReply({ displayName: name }, 'ok');
+      assert.ok(line, 'a readable comment always gets a line');
+      assert.equal(line.lang, 'en');
+      assert.match(line.text, new RegExp(name, 'i'), 'he says who wrote it');
+      assert.ok(line.text.length > 8 && line.text.length <= config.maxLineChars);
+      assert.doesNotMatch(line.text, /[čćšđž]/i);
+      assert.doesNotMatch(line.text, /[{}]/, 'no unfilled placeholders');
+    }
+  }
+});

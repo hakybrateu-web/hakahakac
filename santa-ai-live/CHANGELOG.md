@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.8.1 — every comment is read, and a silent connection is no longer invisible
+
+Santa detected nothing: no viewers, likes, comments or gifts, while the panel said
+"connected". Two separate bugs were behind it.
+
+- **The pasted TikTok cookie never reached the socket.** The connector only sends a
+  session cookie on the WebSocket when `authenticateWs` is set (2.6 uses its
+  anonymous cookie otherwise), so `TIKTOK_SESSION_ID` looked accepted and changed
+  nothing. It is now switched on whenever a cookie is configured.
+- **A connection that delivers nothing is now named.** `status` reports `silent`
+  with a plain-language reason after `TIKTOK_SILENCE_MS` (60 s) instead of
+  reporting "connected" forever, and the panel shows proof of life: socket frames,
+  decoded messages, event types, and how many events actually reached Santa.
+  "TikTok sends nothing" and "we cannot read what TikTok sends" are now different
+  messages instead of the same silence.
+- **The cookie and a sign key can be pasted in the panel** (`POST
+  /api/admin/tiktok-auth`), validated, stored with the other runtime settings and
+  used by the next Connect. No Render dashboard needed.
+- **Every readable comment is read, in the order it arrived.** Short ones ("ok",
+  "nice", "gg", "hi") used to be dropped silently; they now get a short friendly
+  English line. Mash, digit spam and links stay silent, because reading them back
+  is gibberish.
+- Waiting comments are no longer dropped early: `COMMENT_STALE_MS` 45 s → 5 min,
+  `COMMENT_BUFFER_MAX` 60 → 300, `PER_VIEWER_CHAT_COOLDOWN_MS` 22 s → 4 s (so a
+  viewer who comments twice is not skipped).
+- The viewer count from the room snapshot is used at connect, so the stage shows
+  how many people are watching before the first event arrives.
+- Connector diagnostics listen to the events 2.6 actually emits
+  (`websocketData`, `decodedData`, `enterRoom`); the old names were dead code.
+  Decoding failures are logged with their reason instead of being swallowed.
+- A discarded client has its listeners removed, so a reconnect cannot fire twice.
+
+Tests: **152 pass**.
+
 ## 1.8.0 — English only
 
 Serbian was half-working and the mixed output was the bug, so the whole second

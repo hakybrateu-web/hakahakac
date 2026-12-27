@@ -121,14 +121,17 @@ test('comments are presented one window at a time, not one reply per comment', a
   game.stop();
 });
 
-test('a window picks the question over a plain hello', async () => {
+test('letters are read in the order they arrive, question or not', async () => {
   const { game, sent } = makeGame();
   game.ingest(chat('u23', 'Ana', 'hello'));
   game.ingest(chat('u24', 'Marko', 'where do you live'));
   await wait(160);
   const said = speaks(sent);
-  assert.equal(said.length, 1);
-  assert.match(said[0].text, /North Pole|workshop|chimney|reindeer/i, 'the question gets the slot');
+  assert.equal(said.length, 1, 'one line at a time');
+  assert.match(said[0].text, /Ana/i, 'the first comment is read first');
+  game.endSpeech(said[0].id);
+  await waitFor(() => speaks(sent).length >= 2, 4000);
+  assert.match(speaks(sent)[1].text, /Marko|North Pole|workshop|chimney|reindeer/i, 'the next comment follows');
   game.stop();
 });
 
@@ -390,18 +393,40 @@ test('only comments and gifts are ever spoken', async () => {
   game.stop();
 });
 
-test('chat filler does not wake Santa up, but a heart or a laugh does', async () => {
+test('chat filler is read as a short letter, and mash is still never spoken', async () => {
   const { game, sent } = makeGame();
+  // Speech never ends by itself in these tests, so the drain ends it for him.
+  const drain = async (ms = 2500) => {
+    const started = Date.now();
+    const ended = new Set();
+    while (Date.now() - started < ms) {
+      for (const line of speaks(sent)) {
+        if (ended.has(line.id)) continue;
+        game.endSpeech(line.id);
+        ended.add(line.id);
+      }
+      await wait(20);
+    }
+    return speaks(sent);
+  };
+
   const user = { uniqueId: 'mute', nickname: 'Mute' };
-  for (const text of ['ok', 'first', 'nice', 'aaaaaaaa', '1234567']) {
-    game.ingest({ type: 'chat', user, text });
+  // Every readable comment is read now ("ok", "nice" included), one after another.
+  // Mash and digit spam stay silent: reading them back is gibberish.
+  for (const text of ['ok', 'nice', 'aaaaaaaa', '1234567']) {
+    game.ingest({ type: 'chat', user: { ...user, uniqueId: 'm' + text }, text });
   }
-  await wait(300);
-  assert.equal(speaks(sent).length, 0, 'filler is shown but never answered');
-  assert.equal(game.state().stats.comments, 5, 'the comments are still counted');
+  const said = await drain();
+  assert.ok(said.length >= 1, `the readable comments are read, spoke: ${JSON.stringify(said.map((x) => x.text))}`);
+  assert.ok(!said.some((line) => /aaaaaaa|1234567/.test(line.text)), 'mash is never repeated back');
+  assert.equal(game.state().stats.comments, 4, 'every comment is counted');
+
   game.ingest({ type: 'chat', user: { uniqueId: 'mute2', nickname: 'Mila' }, text: '❤️❤️' });
-  await wait(200);
-  assert.equal(speaks(sent).length, 1, 'a heart keeps the room warm');
+  const said2 = await drain();
+  assert.ok(
+    said2.slice(said.length).some((line) => /Mila/i.test(line.text)),
+    `a heart still keeps the room warm, spoke: ${JSON.stringify(said2.map((x) => x.text))}`,
+  );
   game.stop();
 });
 
@@ -440,16 +465,16 @@ test('a room that keeps sending gifts still gets its comments answered', async (
   game.stop();
 });
 
-test('a two-letter hello is a greeting, not noise', async () => {
-  const { game, sent } = makeGame();
+test('a two-letter comment is still read out, one letter after another', async () => {
+  const { game, sent } = makeGame({ perViewerChatCooldownMs: 0 });
   game.ingest({ type: 'chat', user: { uniqueId: 'hi', nickname: 'Hi' }, text: 'hi' });
   await waitFor(() => speaks(sent).length >= 1);
-  assert.equal(speaks(sent).length, 1, '"hi" is answered');
+  assert.equal(speaks(sent).length, 1, '"hi" is read');
   game.endSpeech(speaks(sent)[0].id);
-  // Filler stays silent.
-  game.ingest({ type: 'chat', user: { uniqueId: 'gg', nickname: 'Gg' }, text: 'gg' });
-  await wait(150);
-  assert.equal(speaks(sent).length, 1, '"gg" is still not worth a line');
+  game.ingest({ type: 'chat', user: { uniqueId: 'gigi', nickname: 'Gigi' }, text: 'gg' });
+  await waitFor(() => speaks(sent).length >= 2, 4000);
+  assert.equal(speaks(sent).length, 2, '"gg" is read too: every comment gets its turn');
+  assert.match(speaks(sent)[1].text, /Gigi/i, 'he says who wrote it');
   game.stop();
 });
 

@@ -165,6 +165,18 @@ function renderState() {
   pill.className = 'pill ' + (st.connector === 'connected' ? 'live' : st.connector === 'error' ? 'error' : st.connector === 'connecting' ? 'connecting' : 'offline');
   pill.textContent = st.connector;
   $('statusLine').textContent = st.message || 'Not connected.';
+  // Proof of life: an open socket that receives nothing is a different problem
+  // from a closed one, and the panel must say which one it is.
+  const trace = st.trace || {};
+  const types = Object.keys(trace.types || {}).length;
+  const feed = st.connector === 'connected' || st.connector === 'connecting'
+    ? `Socket frames: ${trace.frames ?? 0} · decoded messages: ${trace.decoded ?? 0} · event types: ${types} · sent to Santa: ${st.events ?? 0} · quiet for ${st.silence ?? 0}s`
+    : '';
+  $('feedLine').textContent = feed;
+  const auth = st.auth || {};
+  if (!window.__ttAuthPinned) $('ttAuthMsg').textContent = auth.cookie || auth.signKey
+    ? `Credentials saved: ${[auth.cookie ? 'session cookie' : '', auth.signKey ? 'sign key' : ''].filter(Boolean).join(' + ')}.`
+    : 'No cookie or sign key saved: TikTok can connect and then send nothing.';
   if (!$('username').value && st.username) $('username').value = st.username;
 
   const s = state.settings || {};
@@ -301,6 +313,27 @@ $('connectBtn').addEventListener('click', async () => {
 });
 
 $('disconnectBtn').addEventListener('click', () => act('/api/admin/disconnect', {}, 'Disconnected.'));
+
+$('ttAuthBtn').addEventListener('click', async () => {
+  const sessionId = $('ttSession').value.trim();
+  const ttTargetIdc = $('ttIdc').value.trim();
+  const signApiKey = $('ttSignKey').value.trim();
+  if (!sessionId && !signApiKey) {
+    window.__ttAuthPinned = true;
+    $('ttAuthMsg').textContent = 'Paste a sessionid cookie or a sign API key first.';
+    return;
+  }
+  const result = await act('/api/admin/tiktok-auth', { sessionId, ttTargetIdc, signApiKey }, 'TikTok credentials saved.');
+  if (!result || !result.ok) {
+    window.__ttAuthPinned = true;
+    $('ttAuthMsg').textContent = 'Could not save: ' + (result?.error || 'unknown error');
+    return;
+  }
+  window.__ttAuthPinned = false;
+  $('ttAuthMsg').textContent = 'Saved. Reconnecting with the new credentials…';
+  const username = $('username').value.trim() || state?.status?.username || '';
+  if (username) await act('/api/admin/connect', { username }, `Reconnecting to @${username.replace(/^@+/, '')}…`);
+});
 $('stopBtn').addEventListener('click', () => act('/api/admin/stop-speech', {}, 'Emergency stop: speech cleared.'));
 $('memoryBtn').addEventListener('click', () => act('/api/admin/clear-memory', {}, 'Session memory cleared.'));
 $('resyncBtn').addEventListener('click', () => {

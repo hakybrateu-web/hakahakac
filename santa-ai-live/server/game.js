@@ -9,6 +9,7 @@ import path from 'node:path';
 import { checkComment, sanitizeName, safeAvatarUrl } from './moderation.js';
 import { createDialogue, classify } from './dialogue.js';
 import { speakable } from './moderation.js';
+import { isMeaningful } from './understanding.js';
 import { logger } from './log.js';
 import { VERSION } from './config.js';
 
@@ -525,7 +526,11 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       if (settings.aiEnabled) {
         const { intent } = classify(verdict.text);
         noteMemory(viewer, intent);
-        const line = dialogue.forChat(viewer, verdict.text, verdict);
+        // Every readable comment becomes a letter now: a question, a statement, a
+        // joke, or just "nice". Only keyboard mash, digit spam and links stay out,
+        // because reading those back sounds like gibberish.
+        const line = dialogue.forChat(viewer, verdict.text, verdict)
+          || (isMeaningful(verdict.text) ? dialogue.lightReply(viewer, verdict.text) : null);
         if (line) {
           commentBuffer.push({
             viewer,
@@ -567,23 +572,14 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
    */
   function pickComment(now) {
     while (commentBuffer.length && now - commentBuffer[0].at > config.commentStaleMs) commentBuffer.shift();
-    let best = -1;
-    let bestScore = -Infinity;
+    const test = commentBuffer.findIndex((entry) => entry.test);
+    if (test >= 0) return test; // the operator's own test comment must be heard
     for (let i = 0; i < commentBuffer.length; i++) {
-      const entry = commentBuffer[i];
-      const id = entry.viewer.uniqueId;
+      const id = commentBuffer[i].viewer.uniqueId;
       if (now - (cooldowns.get(id) || 0) < config.perViewerChatCooldownMs) continue;
-      const line = entry.line;
-      let score = line.priority || 70;
-      score += Math.max(0, 12 - (now - entry.at) / 1000); // fresh comments win
-      if (line.ask || (line.text || '').includes('?')) score += 1;
-      if (entry.test) score += 30; // the operator's own test comment must be heard
-      if (score > bestScore) {
-        bestScore = score;
-        best = i;
-      }
+      return i; // oldest first: letters are read in the order they arrive
     }
-    return best;
+    return -1;
   }
 
   /**
