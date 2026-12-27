@@ -51,7 +51,7 @@ test('a hosted free provider is selected by name', async () => {
   const { config } = await import('../server/config.js');
   assert.equal(typeof config.llm.provider, 'string');
   // The presets exist for the hosts people actually use for free tiers.
-  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../server/config.js', import.meta.url), 'utf8'));
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../server/llm-providers.js', import.meta.url), 'utf8'));
   for (const provider of ['groq', 'openrouter', 'google', 'ollama']) {
     assert.match(src, new RegExp(provider + ':\\s*\\{'), `${provider} must have a preset`);
   }

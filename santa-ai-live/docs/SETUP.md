@@ -187,20 +187,45 @@ clear-memory,check-comment}` and `/api/log`. Avatars: `/avatar/:uid`. Audio:
 The built-in brain answers from a curated knowledge base and never fails. If you
 want open-ended conversation, plug in a model — the show still runs if it dies.
 
-1. Make a **free** API key at one of these (no card needed at the time of writing):
-   - Groq — https://console.groq.com/keys
+### Easiest way: paste the key in the operator panel
+
+No redeploy, no host dashboard, works on a phone.
+
+1. Make a **free** API key (no card needed at the time of writing):
+   - Groq — https://console.groq.com/keys ← recommended, fastest
    - OpenRouter — https://openrouter.ai/keys (pick a `:free` model)
    - Google AI Studio — https://aistudio.google.com/apikey
-2. On the host (Render → Environment) set:
-   ```
-   LLM_PROVIDER=groq
-   LLM_API_KEY=gsk_...
-   ```
-   `LLM_URL` and `LLM_MODEL` are filled from the provider preset; override them
-   if you want a different model. A local Ollama instead: `LLM_ENABLED=1` with
-   `LLM_URL=http://127.0.0.1:11434/v1/chat/completions`.
-3. Redeploy. The admin panel then shows the model in use, and `/api/state`
-   reports `llm.enabled: true`.
+2. Open `https://<your-app>/admin` (on Render: `https://hakahakac.onrender.com/admin`).
+3. In the **Conversation AI** card: pick the provider, paste the key, press **Save**.
+   Press **Test the AI** — it should answer in Serbian. Done; he now thinks with
+   the model and speaks every line through the same voice and filter as before.
+4. Turn it off any time with **Turn off** — the built-in brain takes over again.
+
+The choice is saved on the server's disk (`data/runtime-llm.json`, never in git,
+never echoed back by the API — the panel only shows `••••1234`). Render's free
+plan has an ephemeral disk, so a **new deploy forgets it**: paste the key again,
+or use the environment variables below, which survive deploys.
+
+While configuring, the API is `GET /api/admin/llm` (status + provider list),
+`POST /api/admin/llm` (`{provider, apiKey, model, enabled, clearKey}`) and
+`POST /api/admin/llm/test` (one real request to the model). All three require the
+operator password when `ADMIN_TOKEN` is set — set one before pasting a key on a
+public URL.
+
+### Permanent way: environment variables
+
+On the host (Render → **Environment**) set:
+```
+LLM_PROVIDER=groq
+LLM_API_KEY=gsk_...
+```
+`LLM_URL` and `LLM_MODEL` are filled from the provider preset; override them if
+you want a different model. A local Ollama instead: `LLM_ENABLED=1` with
+`LLM_URL=http://127.0.0.1:11434/v1/chat/completions`. Then redeploy;
+`/api/state` reports `llm.enabled: true` and which provider is in use.
+
+A saved panel choice wins over the environment, so a redeploy on a host with a
+persistent disk keeps whatever the operator set last.
 
 What it changes: questions, statements and small talk are answered by the model,
 in the language of the comment, with the viewer's facts and the previous line in

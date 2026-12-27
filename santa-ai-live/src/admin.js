@@ -15,6 +15,39 @@ function showDash() {
   connectSocket();
   loadLog();
   loadTtsStatus();
+  loadLlm();
+}
+
+// The conversation model can be switched from here: pick a provider, paste a
+// free key, save. The server keeps the key out of every status response.
+async function loadLlm() {
+  const hint = $('llmHint');
+  const select = $('llmProvider');
+  if (!hint || !select) return;
+  try {
+    const data = await api('/api/admin/llm', { token });
+    const llm = data.llm || {};
+    if (!select.dataset.filled) {
+      select.replaceChildren(
+        ...(data.providers || []).map((p) => {
+          const option = document.createElement('option');
+          option.value = p.name;
+          option.textContent = p.label;
+          return option;
+        }),
+      );
+      select.dataset.filled = '1';
+    }
+    if (llm.provider) select.value = llm.provider;
+    if (llm.model && $('llmModel') && !$('llmModel').value) $('llmModel').placeholder = `${llm.model}`;
+    const state = llm.enabled
+      ? `AI is on: ${llm.provider} · ${llm.model} · key ${llm.keyHint || 'set'}. Every answer is filtered before it is spoken.`
+      : 'Built-in Santa brain is answering. Pick a provider, paste a free key and press Save.';
+    const persistence = data.persistent === false ? ' Note: this host has an ephemeral disk, so a redeploy forgets the key — paste it again after a deploy.' : '';
+    hint.textContent = state + persistence;
+  } catch (err) {
+    hint.textContent = `Could not read the AI settings: ${err.message}`;
+  }
 }
 
 // The stage can be silent for two very different reasons: the server cannot
@@ -313,3 +346,50 @@ setInterval(() => {
   if (!socket?.ready) return;
   socket.send({ t: 'ping' });
 }, 25000);
+
+// ------------------------------------------------------------- conversation AI
+$('llmSaveBtn')?.addEventListener('click', async () => {
+  const provider = $('llmProvider').value;
+  const key = $('llmKey').value.trim();
+  const model = $('llmModel').value.trim();
+  const out = $('llmTestOut');
+  out.textContent = 'Saving…';
+  try {
+    const data = await api('/api/admin/llm', { token, body: { provider, apiKey: key || undefined, model: model || undefined } });
+    $('llmKey').value = '';
+    const llm = data.llm || {};
+    out.textContent = `Saved. AI ${llm.enabled ? 'on' : 'off'}: ${llm.provider} · ${llm.model}.`;
+    await loadLlm();
+  } catch (err) {
+    const message =
+      err.message === 'missing_key'
+        ? 'This provider needs a key. Paste it first.'
+        : err.message === 'unknown_provider'
+          ? 'Pick one of the providers in the list.'
+          : err.message;
+    out.textContent = `Not saved: ${message}`;
+  }
+});
+
+$('llmTestBtn')?.addEventListener('click', async () => {
+  const out = $('llmTestOut');
+  out.textContent = 'Asking the AI…';
+  try {
+    const data = await api('/api/admin/llm/test', { token, body: {} });
+    out.textContent = data.ok ? `AI says: “${data.answer}”` : `The AI did not answer: ${data.error}`;
+  } catch (err) {
+    out.textContent = `The AI did not answer: ${err.message}`;
+  }
+});
+
+$('llmOffBtn')?.addEventListener('click', async () => {
+  const out = $('llmTestOut');
+  out.textContent = 'Turning the AI off…';
+  try {
+    await api('/api/admin/llm', { token, body: { enabled: false } });
+    out.textContent = 'AI off — the built-in Santa brain answers.';
+    await loadLlm();
+  } catch (err) {
+    out.textContent = `Could not turn it off: ${err.message}`;
+  }
+});

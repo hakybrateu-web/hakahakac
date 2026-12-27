@@ -82,6 +82,28 @@
         </section>
 
         <section class="card">
+          <h2>Conversation AI</h2>
+          <div class="row">
+            <select id="llmProvider" aria-label="AI provider">
+              <option value="groq">Groq (free tier)</option>
+              <option value="openrouter">OpenRouter (free models)</option>
+              <option value="google">Google AI Studio (free tier)</option>
+              <option value="ollama">Ollama on this machine</option>
+              <option value="custom">Other OpenAI-compatible</option>
+            </select>
+            <input id="llmKey" type="password" placeholder="Paste your API key" autocomplete="off" spellcheck="false" />
+            <button id="llmSaveBtn" class="primary">Save</button>
+          </div>
+          <div class="row">
+            <input id="llmModel" type="text" placeholder="Model (optional, provider default is fine)" />
+            <button id="llmTestBtn">Test the AI</button>
+            <button id="llmOffBtn" class="ghost">Turn off</button>
+          </div>
+          <p class="hint" id="llmHint">Built-in Santa brain is answering. Pick a provider, paste a free key, save.</p>
+          <p class="hint" id="llmTestOut"></p>
+        </section>
+
+        <section class="card">
           <h2>Test Santa</h2>
           <div class="row">
             <input id="testText" type="text" placeholder="Say this out loud (e.g. Merry Christmas, traveller!)" maxlength="220" />

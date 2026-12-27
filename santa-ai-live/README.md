@@ -123,8 +123,10 @@ tests: **[docs/TESTING.md](docs/TESTING.md)**.
   greetings, jokes, songs, wishes, reindeer, workshop, age, the Nice List, food,
   weather, thanks, goodbyes and honest deflections for questions Santa cannot know.
 - No repetition within a session; no paid API, no API key, no trial.
-- Optional **local** model (Ollama / LM Studio / llama.cpp, OpenAI-compatible) for
-  unknown questions, off by default, with a second safety pass before speech.
+- Optional real model for open conversation — Groq / OpenRouter / Google AI Studio
+  free tiers or a local Ollama — **switched on from the operator panel**: pick a
+  provider, paste the key, save. Off by default, every answer filtered, and the
+  curated brain speaks whenever the model is slow, down or out of character.
 
 **Voice** (`server/tts.js`, `src/voice.js`, `src/lipsync/*`)
 - Server voice: Microsoft Edge read-aloud through `msedge-tts` — free, no account,

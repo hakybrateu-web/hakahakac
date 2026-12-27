@@ -21,6 +21,10 @@ let mod;
 let base;
 
 before(async () => {
+  // A saved AI choice from a previous run must not leak into this one.
+  const fsMod = await import('node:fs');
+  const { config } = await import('../server/config.js');
+  fsMod.rmSync(`${config.dataDir}/runtime-llm.json`, { force: true });
   mod = await import('../server/index.js');
   if (!mod.server.listening) await once(mod.server, 'listening');
   base = `http://127.0.0.1:${mod.server.address().port}`;
@@ -128,6 +132,41 @@ test('fingerprinted assets are cached for a year, HTML is always revalidated', a
   assert.match(assetRes.headers.get('cache-control') || '', /immutable/, 'hashed assets can be kept');
   const htmlRes = await fetch(base + '/');
   assert.match(htmlRes.headers.get('cache-control') || '', /no-cache/, 'the stage HTML must never be stale');
+});
+
+test('the conversation AI can be configured from the operator panel', async () => {
+  const before = await (await api('/api/admin/llm')).json();
+  assert.equal(before.ok, true);
+  assert.ok(Array.isArray(before.providers) && before.providers.length >= 4, 'the panel lists the providers');
+
+  const noKey = await api('/api/admin/llm', { method: 'POST', body: { provider: 'groq' } });
+  assert.equal(noKey.status, 400, 'a hosted provider without a key is rejected');
+  assert.equal((await noKey.json()).error, 'missing_key');
+
+  const saved = await api('/api/admin/llm', { method: 'POST', body: { provider: 'groq', apiKey: 'gsk_test_123456789' } });
+  assert.equal(saved.status, 200);
+  const body = await saved.json();
+  assert.equal(body.llm.enabled, true);
+  assert.equal(body.llm.provider, 'groq');
+  assert.match(body.llm.url, /api\.groq\.com/, 'the provider preset fills the URL');
+  assert.equal(body.llm.hasKey, true);
+  assert.doesNotMatch(JSON.stringify(body), /gsk_test_123456789/, 'the key is never echoed back');
+
+  const off = await api('/api/admin/llm', { method: 'POST', body: { enabled: false } });
+  assert.equal((await off.json()).llm.enabled, false, 'the AI can be turned off again');
+
+  // Leave no trace for the other tests or the next run.
+  const fsMod = await import('node:fs');
+  const { config } = await import('../server/config.js');
+  fsMod.rmSync(`${config.dataDir}/runtime-llm.json`, { force: true });
+});
+
+test('the AI endpoints are behind the operator password', async () => {
+  const res = await api('/api/admin/llm', { token: 'wrong-token' });
+  // In open mode any token is accepted; with a password configured this is a 401.
+  const { config } = await import('../server/config.js');
+  if (config.adminToken) assert.equal(res.status, 401);
+  else assert.equal(res.status, 200);
 });
 
 test('with no ADMIN_TOKEN configured the operator API is open (no password)', async () => {
