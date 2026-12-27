@@ -6,10 +6,11 @@
 // line. Everything here is pure and unit-tested.
 
 const SOCIAL_RULES = [
+  ['laugh', /\b(?:lol|lmao|lmfao|rofl|haha+|hehe+|hh+h?|kkk+|ahah\w*|hahah\w*|smeh|smejem se|smesno mi je)\b/i],
   ['smalltalk', /\b(?:how are you|how r u|how are you doing|how is it going|how'?s it going|kako si|kako ste|kako si danas|what'?s up|sup|sta radis|šta radiš|what are you doing)\b/i],
   ['rude', /\b(?:stupid|idiot|shut up|ugly|hate you|trash|boring|dumb|fake santa|loser|glup\w*|budala|kreten\w*|mamlaz|sram te|ruzan|ružan|mrzim te|bled si|bleda si|bledo|smrdi\w*|seljak|seljacino|seljačino|majmun\w*|magar\w*|konj\w*|picka|pička|kurac|jebem|jebo|sranje|govno|govna|mars|mrs|gubi se|nosi se|cuti|ćuti|lazov|lažov|prevarant|smece|smeće|debil\w*|idiot\w*)\b/i],
   ['love', /\b(?:i love you|love u|ily|volim te|te quiero|volim vass?)\b/i],
-  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|super si|dobar si|car si|bravo)\b/i],
+  ['compliment', /\b(?:you (?:are|r) (?:the best|great|awesome|cool|amazing|cute|lovely|funny)|nice beard|love (?:the|your) (?:beard|voice|stream|show)|best stream|najbolji|najja[cč]i|super si|dobar si|car si|care|legendo|kralju|svaka [cč]ast|respect|bravo)\b/i],
   ['thanks', /\b(?:thank you|thanks|thx|hvala|gracias|obrigado|fala)\b/i],
   ['goodbye', /\b(?:bye|goodbye|good night|goodnight|see you|later|gn|laku noc|laku noć|dovi[dđ]enja|dovidjenja|vidimo se)\b/i],
   ['greet', /\b(?:hi+|hey+|hello+|yo|zdravo|cao|ćao|hola|merhaba|ciao|bonjour|salam|selam|dobar dan|dobro vece|dobro veče|dobro jutro|good (?:morning|evening|afternoon)|merry christmas|sretan bozic|srecan bozic|srećan božić)\b/i],
@@ -44,7 +45,9 @@ export const TOPICS = [
       'Rudolph leads, the other eight do the complaining. They eat hay, carrots and, if nobody is watching, my hat.',
       'Nine reindeer. Rudolph has the bright nose and a personality to match. Dasher is the one who never waits for the countdown.',
       'They are out in the snow right now, pretending they are not waiting for their carrots.',
-      'The reindeer sleep standing up, which is lucky, because the elves keep trying to braid their tails.',
+      'The reindeer sleep standing up, which is lucky, because the elves keep trying to braid their tails.',,
+      'Rudolph is the fastest, but also the loudest complainer. Fame has a price.',
+      'The reindeer have their own room, and not one of them sleeps in his own spot.'
     ],
     askBack: ['Do you have a favourite reindeer?', 'Would you feed Rudolph a carrot or a cookie?'],
     echo: ['{match}? A fine name for a reindeer. They all think they should be the one in front.'],
@@ -57,7 +60,9 @@ export const TOPICS = [
       'I cannot say the present out loud, that would spoil it. But I wrote your name in the good ink this year.',
       'The sleigh is loaded, the list is checked twice, and your parcel is somewhere in the middle wrapped in red.',
       'Presents get made all year. The tricky part is hiding them from the elves, who are nosy and have tiny hands.',
-      'One present is always a book. Mrs Claus insists, and I have learned not to argue with Mrs Claus.',
+      'One present is always a book. Mrs Claus insists, and I have learned not to argue with Mrs Claus.',,
+      'I like a present that does not open itself. It happens to me more often than you would think.',
+      'This year the paper is red and the string is gold. The elves picked by mood.'
     ],
     askBack: ['What is on your list this year?', 'Would you rather have one big present or five small ones?'],
     echo: ['{match}? Write it on the list, {name}, and I will see what the elves can do.'],
@@ -69,7 +74,9 @@ export const TOPICS = [
     answers: [
       'Real enough to eat four cookies and blame the elves. Real enough is all that matters at Christmas.',
       'If I were not real, who eats the cookies you leave out? Exactly. The elves have an alibi and it is not a good one.',
-      'I am as real as the cocoa in my cup, and that cup has been refilled twice tonight.',
+      'I am as real as the cocoa in my cup, and that cup has been refilled twice tonight.',,
+      'If I were not real, this beard would be borrowed. It is not. Check the crumbs.',
+      'I am as real as the crumbs in this beard, and I am here for anyone who needs to hear they were good.'
     ],
     askBack: ['Did you leave cookies out last year?'],
   },
@@ -80,7 +87,9 @@ export const TOPICS = [
     answers: [
       'Mrs Claus runs the workshop. I am mostly the face on the sleigh and the taste tester.',
       'She does the accounts, the letters and the worrying. I do the ho ho ho.',
-      'She says my beard needs a trim and my jokes need retiring. We compromise on neither.',
+      'She says my beard needs a trim and my jokes need retiring. We compromise on neither.',,
+      'Mrs Claus bakes a cake that beats any present. Do not tell her I said that.',
+      'She knows every recipe and I know where the cookies are hidden. That is a marriage.'
     ],
     askBack: ['Do you write letters or does someone help you?'],
   },
@@ -91,7 +100,9 @@ export const TOPICS = [
     answers: [
       'Twelve elves, and every one of them thinks they invented tinsel.',
       'They build toys, they sing, and they hide my glasses roughly twice a day.',
-      'The elves are small, fast and convinced that the workshop would collapse without them. They might be right.',
+      'The elves are small, fast and convinced that the workshop would collapse without them. They might be right.',,
+      'The elves are small but organised. No tape has gone missing in years.',
+      'One elf is in charge of the bell. He loves that job far too much.'
     ],
     askBack: ['Would you make a good elf, do you think?'],
   },
@@ -102,7 +113,9 @@ export const TOPICS = [
     answers: [
       'The North Pole. Warm inside, unreasonable outside, and the elves complain about both.',
       'My workshop sits at the North Pole, next to the sleigh park and the cocoa kitchen.',
-      'North Pole. Tall chimney, warm fire, and nine reindeer with their own parking space.',
+      'North Pole. Tall chimney, warm fire, and nine reindeer with their own parking space.',,
+      'The address is the North Pole, last house before the quiet.',
+      'The workshop smells of wood, cinnamon and a little toy paint.'
     ],
     askBack: ['Is it snowing where you are?'],
   },
@@ -113,7 +126,9 @@ export const TOPICS = [
     answers: [
       'Seventeen hundred and something. I stopped counting when the calendars started arguing.',
       'Older than the Christmas tree tradition and slightly older than my boots.',
-      'Old enough to remember when candy canes were walking sticks.',
+      'Old enough to remember when candy canes were walking sticks.',,
+      'Old enough not to ask what the internet is, young enough to sing in the sleigh.',
+      'Years do not count when somebody is laughing by the fire.'
     ],
     askBack: ['How old are you this year?'],
   },
@@ -124,7 +139,9 @@ export const TOPICS = [
     answers: [
       'Santa Claus. Father Christmas to some, Papa Noel to others, and "the beard" to the reindeer.',
       'I am Santa. This is my workshop, that is my fire, and you are my guest.',
-      'Santa Claus, at your service. Ho ho ho.',
+      'Santa Claus, at your service. Ho ho ho.',,
+      'Some call me Santa, some Father Christmas. Call me whatever you like.',
+      'My name is Santa, but my friends say Santa. You are a friend now.'
     ],
     askBack: ['And what do they call you?'],
   },
@@ -135,7 +152,9 @@ export const TOPICS = [
     answers: [
       'I checked twice. You are on the nice list, the glitter is still drying.',
       'The naughty list is mostly elves who took the last cookie. You are not on it.',
-      'Nice list. The elves do the checking, and they are generous and slightly nearsighted.',
+      'Nice list. The elves do the checking, and they are generous and slightly nearsighted.',,
+      'The naughty list is short this year. The elves were good, mostly.',
+      'If you tried even a little, it counts. I checked twice.'
     ],
     askBack: ['Have you been good this year?'],
     echo: ['{match}? I checked twice, {name}. You are on the nice list.'],
@@ -147,7 +166,9 @@ export const TOPICS = [
     answers: [
       'Cookies, cocoa with cinnamon, and gingerbread the elves pretend not to eat.',
       'I am on my fifth cookie. Quality control is important work.',
-      'Mrs Claus makes a carrot cake. The reindeer get the carrots, she gets the credit.',
+      'Mrs Claus makes a carrot cake. The reindeer get the carrots, she gets the credit.',,
+      'Cocoa has to be hot, otherwise it is milk with an opinion.',
+      'Gingerbread is ready when the elves deny eating it. That is when it is best.'
     ],
     askBack: ['What is your favourite Christmas food?'],
     echo: ['{match}? Ho ho, there is always room on the workshop table for that.'],
@@ -159,7 +180,9 @@ export const TOPICS = [
     answers: [
       'Snowing sideways. The reindeer love it, the elves have opinions.',
       'Crisp, cold and bright here. Perfect sleigh weather.',
-      'The snow outside my window is ankle deep and the fire is doing its best.',
+      'The snow outside my window is ankle deep and the fire is doing its best.',,
+      'It is minus twenty out here and plus warm in here, mostly because of the fire and the company.',
+      'The snow falls quietly, as if it does not want to wake the reindeer. It never works.'
     ],
     askBack: ['How is the weather where you are?'],
     echo: ['You have {match} where you are? The North Pole is doing its usual: snow sideways.'],
@@ -171,7 +194,9 @@ export const TOPICS = [
     answers: [
       'Christmas is the finish line and the workshop is running at full speed.',
       'The clock in the workshop is set to Christmas, and it is always nearly midnight.',
-      'Every day is a little closer. The elves keep a paper chain on the wall to count it down.',
+      'Every day is a little closer. The elves keep a paper chain on the wall to count it down.',,
+      'There is just enough time before Christmas to be good, or to start being good.',
+      'The clock never moves in the workshop. Not broken, just Christmas.'
     ],
     askBack: ['Are you counting the days too?'],
   },
@@ -182,7 +207,9 @@ export const TOPICS = [
     answers: [
       'Toys are built all year: wooden, painted, and occasionally with a wheel that squeaks on purpose.',
       'The toy workshop smells of paint and sawdust. The elves say that is the smell of Christmas.',
-      'Every toy gets tested. Mostly by elves who are supposed to be working.',
+      'Every toy gets tested. Mostly by elves who are supposed to be working.',,
+      'A toy is good when a child will not put it down and a parent cannot put it together.',
+      'We have one toy that was never sent. It was too beautiful, honestly.'
     ],
     askBack: ['What toy would you build if you were an elf?'],
     echo: ['{match}? That is the sort of thing the elves argue about for a week and then build beautifully.'],
@@ -194,7 +221,9 @@ export const TOPICS = [
     answers: [
       'No dogs at the North Pole. The reindeer are jealous enough already, and a dog would want to ride up front.',
       'We have reindeer, twelve elves and one very senior cat who runs the cocoa kitchen.',
-      'The animals here are the reindeer, and they act like pets until the harness comes out.',
+      'The animals here are the reindeer, and they act like pets until the harness comes out.',,
+      'We have reindeer, twelve elves and one very serious cat who runs the cocoa kitchen.',
+      'The cat is in charge of cocoa. Do not ask how. The job gets done.'
     ],
     askBack: ['Do you have a pet at home?'],
     echo: ['{match}? The reindeer would have opinions about sharing the workshop with one.'],
@@ -206,7 +235,9 @@ export const TOPICS = [
     answers: [
       'The sleigh is red, fast, and held together with good intentions and very good bolts.',
       'It seats one Santa, nine reindeer worth of luggage, and no elves, no matter what they say.',
-      'The runners get polished every December. The reindeer still complain about the weight.',
+      'The runners get polished every December. The reindeer still complain about the weight.',,
+      'The sleigh is quiet when it should be and loud when it must be. That is the job.',
+      'I once forgot the brakes. The snow was very kind about it.'
     ],
     askBack: ['Would you ride in the sleigh if there was room?'],
     echo: ['{match}? The sleigh is red, fast, and held together with good intentions.'],
@@ -218,7 +249,9 @@ export const TOPICS = [
     answers: [
       'Chimneys are the tightest part of the job. I have lost two buttons and one hat to them.',
       'A clean chimney is a happy chimney. Tell your family I said so.',
-      'Some houses have no chimney at all, so I use the door and pretend I did not.',
+      'Some houses have no chimney at all, so I use the door and pretend I did not.',,
+      'Small chimneys are the worst. The elves bet on whether I will fit.',
+      'If the chimney is warm, somebody is still cooking down there. Good sign.'
     ],
     askBack: ['Does your house have a chimney?'],
     echo: ['{match}, you say? Chimneys are the tightest part of the job, {name}.'],
@@ -230,7 +263,9 @@ export const TOPICS = [
     answers: [
       'The beard is real, warm, and full of the occasional biscuit crumb.',
       'Mrs Claus trims it once a year and threatens to do it more often.',
-      'It has been white since before photographs, and it keeps my chin warm at altitude.',
+      'It has been white since before photographs, and it keeps my chin warm at altitude.',,
+      'The beard is my barometer. When it curls, snow is coming.',
+      'There is always one lucky cookie in the beard. Nobody knows where it comes from.'
     ],
     askBack: ['Would you grow a beard like this?'],
     echo: ['{match}? Mine has been white since before photographs.'],
@@ -242,7 +277,9 @@ export const TOPICS = [
     answers: [
       'The tree in the workshop is taller than the door and half the decorations are elf-made.',
       'Tinsel goes on last, and every elf claims to be the one who invented it.',
-      'The star on top is older than the sleigh. I check it every year and it still lights up.',
+      'The star on top is older than the sleigh. I check it every year and it still lights up.',,
+      'A tree without decorations is a green broom. With them, it is Christmas.',
+      'The elves argue about the star on top. I do not take part. I judge.'
     ],
     askBack: ['Is your tree up yet?'],
     echo: ['{match} on the tree, {name}? The elves would approve. They approve of anything shiny.'],
@@ -254,7 +291,9 @@ export const TOPICS = [
     answers: [
       'I read every letter twice. The second time is for the spelling, the first is for the wish.',
       'Letters arrive in sacks, and the elves sort them by how politely they are written.',
-      'Write clearly and be kind in the letter. It helps more than you would think.',
+      'Write clearly and be kind in the letter. It helps more than you would think.',,
+      'I read every letter. Some are short, some are longer than my list.',
+      'The best letter I ever got had three words and a drawing of the sleigh.'
     ],
     askBack: ['Have you written your letter yet?'],
     echo: ['{match}? Put it in the letter box by the fire, {name}. I read every one twice.'],
@@ -266,7 +305,9 @@ export const TOPICS = [
     answers: [
       'The magic is mostly hard work and a very good timetable, but do not tell the children.',
       'The sleigh runs on starlight, cocoa and one very old map.',
-      'Magic is just kindness with better lighting.',
+      'Magic is just kindness with better lighting.',,
+      'Magic is mostly nobody looking too closely. I also do my part.',
+      'A little magic, a little engineering, a little luck. That is a proper sleigh.'
     ],
     askBack: ['What would you do with a little Christmas magic?'],
     echo: ['{match}? The magic is mostly hard work and a very good timetable, but do not tell the children.'],
@@ -278,7 +319,9 @@ export const TOPICS = [
     answers: [
       'I do not sleep on Christmas Eve. I nap in the sleigh between roofs.',
       'Nine months of calm, one night of terrible scheduling. That is the job.',
-      'Mrs Claus makes me sleep in January. All of January.',
+      'Mrs Claus makes me sleep in January. All of January.',,
+      'After Christmas I sleep for a week. That is when the elves make the most mess.',
+      'I nap in the sleigh between rooftops. That counts as rest.'
     ],
     askBack: ['Do you stay awake on Christmas Eve?'],
     echo: ['{match}? On Christmas Eve there is no such thing as too much of it.'],
@@ -290,7 +333,9 @@ export const TOPICS = [
     answers: [
       'The elves go to school too, mostly for wrapping paper and mathematics.',
       'Homework first, then the fun. That is what I tell the elves, and they sulk.',
-      'Learning is a present you give yourself. Mrs Claus told me that, and she is always right.',
+      'Learning is a present you give yourself. Mrs Claus told me that, and she is always right.',,
+      'Learning helps. I learned to make toys from a book I wrote myself.',
+      'The best grade is when you build something yourself and it works.'
     ],
     askBack: ['What is your favourite subject at school?'],
     echo: ['{match}? Learn it well, {name}. Mrs Claus says learning is a present you give yourself.'],
@@ -302,7 +347,9 @@ export const TOPICS = [
     answers: [
       'Family is the whole point of the season. Everything else is wrapping paper.',
       'I have the elves, Mrs Claus and nine reindeer. It is loud, but it is home.',
-      'The best part of Christmas Eve is the noise of a full house.',
+      'The best part of Christmas Eve is the noise of a full house.',,
+      'Family is what is left when the wrapping paper is gone. Best part of the day.',
+      'Mine is elves, Mrs Claus and nine reindeer. It is loud, but it is home.'
     ],
     askBack: ['Who do you spend Christmas with?'],
     echo: ['{match}? That is the best part of Christmas, {name}. Everything else is wrapping paper.'],
@@ -311,7 +358,7 @@ export const TOPICS = [
 
 // Diacritics are the easy signal; most of the audience types without them, so
 // the word list matters more than the accents.
-const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|odakle|stvaran|stvarna|bracu|brata|sestru|zenu|ženu|umoran|umorna|radis|radiš|skolu|školu|letis|letiš|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta)\b/i;
+const SERBIAN_HINTS = /[čćžšđ]|\b(?:je|sam|si|smo|ste|su|li|da|sta|šta|kako|gde|gdje|kada|zasto|zašto|zarem|volim|hvala|fala|dobar|dobro|zdravo|cao|ćao|bozic|božić|poklon|pokloni|mnogo|bas|baš|sad|sada|ti|vas|vaš|imam|imas|imaš|imamo|godina|godine|zovem|zoveš|zoves|ime|deda|mraz|mraze|irvas|irvasi|sneg|snega|hrana|jedes|jedeš|jedem|pijes|piješ|zelim|želim|hocu|hoću|daj|reci|reči|kazi|kaži|molim|nije|nema|moze|može|mozes|možeš|brate|druze|druže|kume|laku|noc|noć|dovidjenja|doviđenja|smeh|smejem|smesno|smešno|odakle|stvaran|stvarna|bracu|brata|sestru|zenu|ženu|umoran|umorna|radis|radiš|skolu|školu|letis|letiš|pevaj|pevam|pevati|otpevaj|vic|viceve|kolac|kolace|kolaci|pas|psa|psu|macka|macke|macku|najbolji|svidja|svidjaš|pesma|pesmu|pesme|hoces|hoćeš|jel|jeli|znas|znaš|kazi|kaži|daj mi|prica|priča|price|priče|nesto|nešto|sad|sve|svasta|svašta|duguje|pare|danas|sutra|veceras|večeras|momci|devojke|drugar|drugarica|brate|bre|ljudi|dobar dan|kazi mi|rekla|rekao|mislim|znas|znaš|igra|utakmic|muzik|film|serij)\b/i;
 const SPANISH_HINTS = /[ñ¿¡]|\b(?:hola|gracias|feliz|navidad|como|estas|estás|quiero|amor|bien)\b/i;
 
 const STOPWORDS = new Set([
@@ -366,6 +413,8 @@ const AGE_INTRO = /\b(?:i am|i'?m|im|imam)\s+(\d{1,2})\s*(?:years? old|yo|godin\
 
 
 const URLISH = /\b(?:https?:\/\/|www\.)\S+/i;
+// Words that fill a chat but say nothing: "first", "nice", "ok".
+const LIGHT_WORDS = new Set(['ok', 'okay', 'k', 'kk', 'first', 'nice', 'wow', 'cool', 'gg', 'xd', 'yes', 'no', 'da', 'ne', 'top', 'lol']);
 const CHAR_REPEAT = /(.)\1{4,}/u;
 
 /**
@@ -385,6 +434,16 @@ export function isMeaningful(raw) {
   if (words.length >= 3 && digits / (letters + digits) > 0.35) return false;
   if (CHAR_REPEAT.test(text)) return false;
   return true;
+}
+
+/** True when every word is chat filler ("first", "ok", "nice"). */
+export function isLight(raw) {
+  const words = String(raw || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.length > 0 && words.every((w) => LIGHT_WORDS.has(w));
 }
 
 /** A comment Santa may quote back: clean, readable, and not a wall of tokens. */
@@ -440,7 +499,7 @@ export function analyzeComment(raw) {
     statedName,
     statedAge,
     words: text.split(/\s+/).filter(Boolean).length,
-    meaningful: isMeaningful(text),
+    meaningful: isMeaningful(text) && !isLight(text),
     quotable: isQuotable(text),
   };
 }

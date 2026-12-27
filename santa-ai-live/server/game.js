@@ -96,6 +96,9 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   // Comments are collected here and presented to Santa in windows, so he reads
   // the room every ~10 s instead of answering every single message.
   const commentBuffer = [];
+  let lastCommentReplyAt = 0;
+  let lastSpokenText = '';
+  let lastCrowdAt = 0;
   let lastGiftAt = 0;
   let lastStateAt = 0;
   let seq = 0;
@@ -293,6 +296,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
         : audioUrl.replace(/^\/tts\//, '/api/audio?id=').replace(/\.mp3$/, '')
       : null;
     speaking = { id, text: chosen.text, viewerId: chosen.viewer?.uniqueId || null, until: Date.now() + durationMs + 6000 };
+    lastSpokenText = chosen.text;
     stats.spoken++;
     broadcast({
       t: 'speak',
@@ -509,8 +513,8 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
             test: !!evt.test,
           });
           if (commentBuffer.length > config.commentBufferMax) commentBuffer.shift();
-          // The operator's own test comment should not wait for the next window.
-          if (evt.test) presentComments();
+          // The operator's own test comment should not wait for its turn.
+          if (evt.test) presentComments({ force: true });
         }
       }
       emitState();
@@ -557,28 +561,61 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
   }
 
   /**
-   * Present the room to Santa every `commentWindowMs`. Nothing is queued for a
-   * silent comment, and a busy queue is left alone so replies never stack up.
+   * Hand Santa one comment when he is free to answer it: at once on a quiet stage
+   * (after a short settle so a burst of messages becomes one answer), and never
+   * faster than `commentGapMs` while chat is busy. Nothing stacks up.
    */
-  function presentComments() {
+  function presentComments({ force = false } = {}) {
     if (!settings.aiEnabled || !commentBuffer.length) return;
     if (queue.some((q) => q.kind === 'chat')) return; // one comment line at a time
+    if (speaking && !force) return;
     const now = Date.now();
+    // A burst of comments gets a moment to arrive, so Santa answers one of them
+    // instead of the first one that happened to land.
+    if (!force && now - commentBuffer[commentBuffer.length - 1].at < config.commentBatchMs) return;
+    if (!force && now - lastCommentReplyAt < config.commentGapMs) return;
+    // A flood of comments gets one line about the room itself, so Santa never
+    // looks like he is answering into a void.
+    if (!force && commentBuffer.length >= 6 && now - lastCrowdAt > 120000) {
+      const langs = commentBuffer.slice(-6).map((entry) => entry.line.lang);
+      const lang = langs.filter((l) => l === 'sr').length >= 3 ? 'sr' : 'en';
+      const crowd = dialogue.crowdLine(lang);
+      if (crowd?.text) {
+        lastCrowdAt = now;
+        lastCommentReplyAt = now;
+        enqueue({ ...crowd, kind: 'chat', viewer: null, viewerLabel: null });
+        return;
+      }
+    }
     const index = pickComment(now);
     if (index < 0) return;
+    lastCommentReplyAt = now;
     const [entry] = commentBuffer.splice(index, 1);
     const { viewer, line, text, intent } = entry;
     const meta = { viewer: entry.mini, viewerLabel: viewer.displayName, test: entry.test };
+    // With a model attached it answers the conversation itself - questions,
+    // statements, small talk - because that is where logic beats a script. The
+    // curated line is what speaks if the model is slow, down or off character.
     const askModel =
-      llm && llm.enabled && (intent === 'unknown' || intent === 'question') && !entry.safeOnly && !entry.noRepeat;
+      llm &&
+      llm.enabled &&
+      ['unknown', 'question', 'statement', 'smalltalk', 'compliment'].includes(intent) &&
+      !entry.safeOnly &&
+      !entry.noRepeat;
     if (askModel) {
-      // The curated library is the fallback, so a sleeping Ollama never mutes Santa.
       const myEpoch = epoch;
+      const lang = line.lang === 'sr' ? 'sr' : 'en';
       llm
-        .reply({ text, name: viewer.sayName || viewer.displayName, memory: { ...viewer, lastTopic: viewer.memory.lastTopic } })
+        .reply({
+          text,
+          name: viewer.sayName || viewer.displayName,
+          lang,
+          memory: { ...viewer, lastTopic: viewer.memory.lastTopic },
+          lastLine: lastSpokenText,
+        })
         .then((answer) => {
           if (myEpoch !== epoch || !settings.aiEnabled) return;
-          enqueue(answer ? { text: answer, lang: 'en', mood: 'warm', gesture: 'talk', priority: 73, kind: 'chat', ...meta, source: 'local-llm' } : { ...line, kind: 'chat', ...meta });
+          enqueue(answer ? { text: answer, lang, mood: line.mood || 'warm', gesture: line.gesture || 'talk', priority: 74, kind: 'chat', ...meta, source: 'llm' } : { ...line, kind: 'chat', ...meta });
           emitState(true);
         })
         .catch(() => {
@@ -593,9 +630,9 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
     try {
       presentComments();
     } catch (err) {
-      logger.error('game', 'comment window failed', { error: String(err && err.message) });
+      logger.error('game', 'comment scheduler failed', { error: String(err && err.message) });
     }
-  }, Math.max(100, config.commentWindowMs));
+  }, Math.max(25, Math.min(250, config.commentGapMs || 250)));
   commentClock.unref?.();
 
   // -------------------------------------------------------------------- clock
@@ -687,6 +724,7 @@ export function createGame({ config, tts, llm = null, broadcast = () => {} }) {
       feed.length = 0;
       queue.length = 0;
       commentBuffer.length = 0;
+      lastCommentReplyAt = 0;
       for (const t of timers) clearTimeout(t);
       timers.clear();
       pendingGift.clear();

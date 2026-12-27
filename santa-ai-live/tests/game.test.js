@@ -12,7 +12,8 @@ function makeGame(overrides = {}) {
     replyCooldownMs: 0,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
-    commentWindowMs: 40,
+    commentGapMs: 40,
+    commentBatchMs: 10,
     commentStaleMs: 30000,
     commentBufferMax: 20,
     idleMinMs: 60 * 60 * 1000,
@@ -121,7 +122,7 @@ test('a window picks the question over a plain hello', async () => {
 });
 
 test('the operator test comment speaks at once instead of waiting for a window', async () => {
-  const { game, sent } = makeGame({ commentWindowMs: 60000 });
+  const { game, sent } = makeGame({ commentGapMs: 60000 });
   game.ingest({ ...chat('test:op', 'Operator', 'hello santa'), test: true });
   await wait(120);
   assert.equal(speaks(sent).length, 1, 'a test comment is heard immediately');
@@ -241,7 +242,8 @@ test('a stop during TTS synthesis prevents the line from playing afterwards', as
     replyCooldownMs: 0,
     chatReplyCooldownMs: 0,
     perViewerChatCooldownMs: 0,
-    commentWindowMs: 40,
+    commentGapMs: 40,
+    commentBatchMs: 10,
     commentStaleMs: 30000,
     commentBufferMax: 20,
     idleMinMs: 1e9,
@@ -376,14 +378,17 @@ test('only comments and gifts are ever spoken', async () => {
   game.stop();
 });
 
-test('a comment with nothing to answer does not wake Santa up', async () => {
+test('chat filler does not wake Santa up, but a heart or a laugh does', async () => {
   const { game, sent } = makeGame();
   const user = { uniqueId: 'mute', nickname: 'Mute' };
-  for (const text of ['ok', 'lol', 'first', 'nice', '❤️']) {
+  for (const text of ['ok', 'first', 'nice', 'aaaaaaaa', '1234567']) {
     game.ingest({ type: 'chat', user, text });
   }
   await wait(300);
-  assert.equal(speaks(sent).length, 0);
+  assert.equal(speaks(sent).length, 0, 'filler is shown but never answered');
   assert.equal(game.state().stats.comments, 5, 'the comments are still counted');
+  game.ingest({ type: 'chat', user: { uniqueId: 'mute2', nickname: 'Mila' }, text: '❤️❤️' });
+  await wait(200);
+  assert.equal(speaks(sent).length, 1, 'a heart keeps the room warm');
   game.stop();
 });

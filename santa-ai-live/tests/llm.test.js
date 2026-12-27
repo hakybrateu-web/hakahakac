@@ -30,6 +30,33 @@ test('an OpenAI-compatible local answer is cleaned before Santa says it', async 
   assert.ok(llm.status().lastOk);
 });
 
+test('the model is told the language and the last line, so it does not repeat itself', async () => {
+  let seen = null;
+  const fetchImpl = async (url, opts) => {
+    seen = JSON.parse(opts.body);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'Zdravo, Ana! Kako ide veče?' } }] }) };
+  };
+  const llm = createLlm({ config: cfg({ llm: { enabled: true } }), fetchImpl });
+  const answer = await llm.reply({ text: 'zdravo', name: 'Ana', lang: 'sr', lastLine: 'Ho ho ho, stigao je poklon.' });
+  assert.equal(answer, 'Zdravo, Ana! Kako ide veče?');
+  const system = seen.messages.map((m) => m.content).join('\n');
+  assert.match(system, /Serbian \(Latin script\)/, 'the model is told to answer in Serbian');
+  assert.ok(
+    seen.messages.some((m) => m.role === 'assistant' && /poklon/.test(m.content)),
+    'the previous line is in the context so the model can avoid repeating it',
+  );
+});
+
+test('a hosted free provider is selected by name', async () => {
+  const { config } = await import('../server/config.js');
+  assert.equal(typeof config.llm.provider, 'string');
+  // The presets exist for the hosts people actually use for free tiers.
+  const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../server/config.js', import.meta.url), 'utf8'));
+  for (const provider of ['groq', 'openrouter', 'google', 'ollama']) {
+    assert.match(src, new RegExp(provider + ':\\s*\\{'), `${provider} must have a preset`);
+  }
+});
+
 test('unsafe or out-of-character model output is discarded, not spoken', async () => {
   const make = (content) =>
     createLlm({
@@ -69,7 +96,8 @@ test('with a local model attached, unknown questions use it and fall back safely
       replyCooldownMs: 0,
       chatReplyCooldownMs: 0,
       perViewerChatCooldownMs: 0,
-      commentWindowMs: 40,
+      commentGapMs: 40,
+      commentBatchMs: 10,
       commentStaleMs: 30000,
       commentBufferMax: 20,
       idleMinMs: 1e9,
@@ -100,4 +128,43 @@ test('with a local model attached, unknown questions use it and fall back safely
   assert.equal(fallback.length, 1, 'curated reply still answers');
   assert.ok(fallback[0].text.length > 20);
   second.game.stop();
+});
+
+test('with a model attached, a statement is answered by the model in Serbian', async () => {
+  const sent = [];
+  const cfg2 = {
+    ...baseConfig,
+    replyCooldownMs: 0,
+    chatReplyCooldownMs: 0,
+    perViewerChatCooldownMs: 0,
+    commentGapMs: 40,
+    commentBatchMs: 10,
+    commentStaleMs: 30000,
+    commentBufferMax: 20,
+    idleMinMs: 1e9,
+    idleMaxMs: 1e9,
+    timings: { ...baseConfig.timings, tickMs: 15 },
+  };
+  const calls = [];
+  const game = createGame({
+    config: cfg2,
+    tts: { synthesize: async () => null, status: () => ({}) },
+    llm: {
+      enabled: true,
+      status: () => ({ enabled: true }),
+      reply: async (args) => {
+        calls.push(args);
+        return 'Ho ho, Ana, dugovi su ozbiljna stvar. Ko duguje kome?';
+      },
+    },
+    broadcast: (m) => sent.push(m),
+  });
+  game.ingest({ type: 'chat', user: { uniqueId: 'a', nickname: 'Ana' }, text: 'biza kurton duguje pare' });
+  await new Promise((r) => setTimeout(r, 320));
+  const said = sent.filter((m) => m.t === 'speak').map((m) => m.data);
+  assert.equal(said.length, 1, 'a statement is not left unanswered when a model is attached');
+  assert.match(said[0].text, /dugovi/);
+  assert.equal(said[0].lang, 'sr', 'the Serbian reply keeps the Serbian voice');
+  assert.equal(calls[0].lang, 'sr', 'the model is told which language to answer in');
+  game.stop();
 });

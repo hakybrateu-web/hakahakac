@@ -36,6 +36,34 @@ function adminToken() {
   return (env.ADMIN_TOKEN || '').trim();
 }
 
+
+// Hosted providers all speak the OpenAI chat-completions dialect, so one client
+// serves a local model and a free hosted tier. Defaults can be overridden with
+// LLM_URL / LLM_MODEL; nothing here ships a key or a paid subscription.
+const LLM_PROVIDERS = {
+  ollama: { url: 'http://127.0.0.1:11434/v1/chat/completions', model: 'llama3.2:3b' },
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+  openrouter: { url: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
+  google: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.0-flash' },
+  custom: { url: '', model: '' },
+};
+
+function llmConfig(env) {
+  const provider = String(env.LLM_PROVIDER || (env.LLM_API_KEY ? 'groq' : 'ollama')).toLowerCase();
+  const preset = LLM_PROVIDERS[provider] || {};
+  const apiKey = env.LLM_API_KEY || '';
+  return {
+    // A hosted provider is useless without its key, so a key alone is enough to
+    // turn the brain on; the local model still needs LLM_ENABLED=1.
+    enabled: bool(env.LLM_ENABLED, provider !== 'ollama' && !!apiKey),
+    provider,
+    url: env.LLM_URL || preset.url || '',
+    model: env.LLM_MODEL || preset.model || 'llama3.2:3b',
+    apiKey,
+    timeoutMs: num(env.LLM_TIMEOUT_MS, 8000),
+  };
+}
+
 export const config = {
   root: ROOT,
   host: env.HOST || '0.0.0.0',
@@ -48,9 +76,11 @@ export const config = {
   maxLineChars: num(env.MAX_LINE_CHARS, 230),
   replyCooldownMs: num(env.REPLY_COOLDOWN_MS, 1400),
   chatReplyCooldownMs: num(env.CHAT_REPLY_COOLDOWN_MS, 6500),
-  // Comments are collected and presented to Santa in windows, like a host
-  // reading a few messages from chat, instead of one reply per comment.
-  commentWindowMs: num(env.COMMENT_WINDOW_MS, 10000),
+  // Comments are collected and presented to Santa like a host reading chat: one
+  // reply at a time, quickly when the room is quiet, with a small gap when it is
+  // busy, and never a queue of overlapping answers.
+  commentGapMs: num(env.COMMENT_GAP_MS || env.COMMENT_WINDOW_MS, 1500),
+  commentBatchMs: num(env.COMMENT_BATCH_MS, 350),
   commentStaleMs: num(env.COMMENT_STALE_MS, 45000),
   commentBufferMax: num(env.COMMENT_BUFFER_MAX, 60),
   perViewerChatCooldownMs: num(env.PER_VIEWER_CHAT_COOLDOWN_MS, 22000),
@@ -76,15 +106,11 @@ export const config = {
     pauseAfterFailures: num(env.TTS_PAUSE_AFTER_FAILURES, 2),
     pauseMs: num(env.TTS_PAUSE_MS, 120000),
   },
-  // Optional LLM: any OpenAI-compatible endpoint the operator runs themselves
-  // (Ollama, LM Studio, llama.cpp, vLLM). Off by default. No paid API is used.
-  llm: {
-    enabled: bool(env.LLM_ENABLED, false),
-    url: env.LLM_URL || 'http://127.0.0.1:11434/v1/chat/completions',
-    model: env.LLM_MODEL || 'llama3.2:3b',
-    apiKey: env.LLM_API_KEY || '',
-    timeoutMs: num(env.LLM_TIMEOUT_MS, 6000),
-  },
+  // Optional LLM: the real conversation layer. Any OpenAI-compatible endpoint
+  // works - a local Ollama, or a hosted free tier (Groq, OpenRouter, Google AI
+  // Studio) with the operator's own key. Off by default, and the curated reply
+  // library answers whenever the model is slow, down or out of character.
+  llm: llmConfig(env),
   // TikTok
   tiktok: {
     username: env.TIKTOK_USERNAME || '',
